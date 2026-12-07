@@ -1,5 +1,6 @@
 # DỮ LIỆU THẬT — KHÔNG BAO GIỜ ĐƯA LÊN GITHUB (CCCD, SĐT, số định danh học sinh)
-data/
+# "/" ở đầu: chỉ thư mục data/ ở gốc. Không có "/" thì chặn nhầm luôn js/data/ (code web).
+/data/
 *.xlsx
 *.xls
 *.csv
