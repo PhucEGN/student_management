@@ -1,0 +1,9 @@
+/* In: chỉ giữ nội dung chính. Trang Thẻ QR in ra A4, 2 thẻ mỗi hàng. */
+@page { size: A4; margin: 10mm; }
+body { background: #fff; color: #000; }
+.side, .top, .tabbar, .toast, .noprint, .scanner { display: none !important; }
+main { padding: 0; max-width: none; }
+.cards { grid-template-columns: 1fr 1fr; gap: 6mm; }
+.idc { border: 1px solid #999; }
+.idc footer button { display: none; }
+.idc header { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

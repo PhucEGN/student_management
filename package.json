@@ -1,0 +1,19 @@
+{
+  "name": "quan-ly-hoc-sinh",
+  "private": true,
+  "type": "module",
+  "description": "Web quản lý học sinh nội trú (HTML/CSS/JS thuần, Supabase, GitHub Pages)",
+  "scripts": {
+    "start": "python -m http.server 8000",
+    "test": "node tests/services.mjs",
+    "test:rls": "node tests/rls.mjs",
+    "test:ui": "node tests/ui.mjs",
+    "sql": "node scripts/run_sql.mjs",
+    "test:reports": "node tests/reports.mjs"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "jsdom": "31.0.1",
+    "pg": "8.23.1"
+  }
+}

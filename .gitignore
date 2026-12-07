@@ -1,0 +1,25 @@
+# DỮ LIỆU THẬT — KHÔNG BAO GIỜ ĐƯA LÊN GITHUB (CCCD, SĐT, số định danh học sinh)
+data/
+*.xlsx
+*.xls
+*.csv
+
+# Khoá bí mật và danh sách mật khẩu xuất ra khi tạo tài khoản
+.env
+*.env
+scripts/.env
+scripts/output/
+tai-khoan-*.txt
+
+# Bản sao lưu cục bộ
+_backup/
+
+# Môi trường Python / công cụ
+.venv/
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

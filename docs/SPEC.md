@@ -1,0 +1,170 @@
+# Đặc tả hệ thống Quản lý học sinh nội trú
+
+Cập nhật: 05/12/2026 · Trạng thái: đã chốt, chờ triển khai
+
+## 1. Mục tiêu
+
+Web giúp giáo viên quản lý học sinh nội trú hằng ngày (điểm danh, phiếu phép, thẻ QR, giờ ăn, vi phạm) và giúp Hiệu trưởng nắm tình hình toàn trường theo thời gian thực.
+
+- Áp dụng giống nhau cho 3 cấp: Tiểu học (khối 5), THCS (khối 6–9), THPT (khối 10–11). 32 lớp, khoảng 1.064 học sinh.
+- Giao diện lấy từ `demo/index.html`. Dùng tốt trên điện thoại (có thanh tab dưới) và máy tính (có thanh bên).
+- Năm học hiện tại: 2026–2027.
+
+## 2. Vai trò và quyền
+
+Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò của tài khoản.
+
+| Vai trò | Chế độ | Ghi chú |
+|---|---|---|
+| Hiệu trưởng | Hiệu trưởng | Toàn quyền. Mọi chỉnh sửa quan trọng đều do Hiệu trưởng làm. |
+| GVCN | Giáo viên | Mặc định được giao: Điểm danh, Phiếu phép, Thẻ QR cho lớp mình chủ nhiệm |
+| Cán bộ quản lý | Giáo viên | Mặc định được giao: Giờ ăn, Vi phạm cho các lớp ghi trong file phân công |
+| Phó Hiệu trưởng | không có | Chưa cấp quyền |
+| Giáo viên bộ môn | không có | Không tạo tài khoản |
+
+**Phân công theo người × lớp × lĩnh vực.** Có 5 lĩnh vực: `diem_danh`, `phieu_phep`, `the_qr`, `gio_an`, `vi_pham`.
+
+- Lần nhập dữ liệu đầu tiên tự tạo phân công mặc định như bảng trên.
+- Hiệu trưởng thêm hoặc bớt lĩnh vực, lớp cho từng người trên web.
+- Ở chế độ giáo viên, menu chỉ hiện các lĩnh vực người đó được giao. Người có nhiều lớp sẽ có ô chọn lớp.
+- Quyền được kiểm tra ở database (Supabase RLS), không chỉ ẩn nút trên giao diện.
+- Chỉ tạo tài khoản đăng nhập cho người có phân công.
+
+## 3. Chế độ giáo viên
+
+### 3.1 Điểm danh (GVCN)
+- Có 3 buổi mỗi ngày (sáng, chiều, tối), áp dụng cả 7 ngày trong tuần.
+- Quét thẻ QR bằng camera, hoặc nhập tay mã HS.
+- Học sinh chưa quét được đánh dấu: **Có phép** / **Không lý do**. Học sinh có phiếu phép hợp lệ tự động là Có phép.
+- **Gửi báo cáo**: lưu lên Supabase để Hiệu trưởng xem. Không gửi Zalo.
+- Nút **Không điểm danh**: áp dụng cho buổi hoặc cả ngày, bắt buộc nhập lý do, Hiệu trưởng nhìn thấy. Ngày nằm trong lịch nghỉ toàn trường thì tự động bỏ qua.
+
+### 3.2 Phiếu phép (GVCN)
+- GVCN lập phiếu thay học sinh. Chỉ được lập từ **hôm nay trở đi**.
+- Phép ≤ 3 ngày: tự động duyệt. Phép > 3 ngày: chờ Hiệu trưởng duyệt.
+- Phép đã duyệt sẽ tự động: Có phép khi điểm danh, cắt cơm khi đến bữa.
+
+### 3.3 Thẻ QR (GVCN)
+- Mã trên thẻ gồm mã HS và phiên bản thẻ.
+- In thẻ cả lớp ra giấy A4.
+- **Báo mất và cấp lại**: tăng phiên bản. Từ đó quét thẻ cũ sẽ báo lỗi.
+
+### 3.4 Giờ ăn (Cán bộ quản lý)
+- Có 3 bữa: sáng, trưa, tối. **Chỉ quét học sinh của lớp được phân công.**
+- Quét lần 1 là vào, lần 2 là ra. Cảnh báo khi ở trong phòng ăn quá 30 phút.
+- Báo cắt cơm. Học sinh có phép tự động cắt cơm.
+- **Chốt bữa**: lưu báo cáo lên Supabase.
+- Ngày hoặc buổi nghỉ thì bỏ qua bữa ăn tương ứng.
+
+### 3.5 Vi phạm (Cán bộ quản lý)
+- Chọn học sinh (quét thẻ hoặc chọn trong danh sách), chọn loại lỗi, chụp ảnh bằng chứng (nén khoảng 50 KB), ghi chú.
+- **Không tính điểm thi đua.** Chỉ ghi nhận và báo cáo vi phạm theo lớp.
+- Danh mục lỗi ban đầu nằm trong `supabase/seed/violation_types.sql`. Sau khi nạp, Hiệu trưởng sửa trên web. Lỗi đã có lịch sử thì chỉ "ngừng dùng", không xoá.
+
+### 3.6 Tài khoản cá nhân
+- Bắt đổi mật khẩu ở lần đăng nhập đầu tiên. Sau đó tự đổi được bất cứ lúc nào.
+
+## 4. Chế độ Hiệu trưởng
+
+- **Tổng quan hôm nay**: từng lớp × từng buổi đã gửi hay chưa, số có mặt / có phép / không lý do. Tình hình các bữa ăn. Vi phạm mới. Phiếu phép chờ duyệt.
+- **Báo cáo vi phạm theo lớp**: lọc theo khoảng ngày, lớp, loại lỗi, học sinh.
+- **Duyệt phiếu phép** trên 3 ngày. Lập phép cho ngày đã qua (quyền chỉ Hiệu trưởng có).
+- **Sửa dữ liệu ngày cũ.** Mọi lần sửa đều ghi nhật ký: ai, lúc nào, giá trị trước và sau.
+- **Lịch nghỉ toàn trường** theo ngày hoặc buổi.
+- **Quản lý học sinh**: thêm (nhập mã HS, chặn trùng), sửa, chuyển lớp, đánh dấu đã nghỉ (không xoá).
+- **Quản lý lớp, GVCN**.
+- **Phân công**: người × lớp × lĩnh vực.
+- **Tài khoản**: tạo, đổi email, đặt lại mật khẩu, khoá hoặc mở. Chạy qua Supabase Edge Function.
+- **Danh mục lỗi vi phạm**.
+- **Xuất Excel** (tạo ngay trên trình duyệt):
+  1. Điểm danh theo lớp, theo tháng
+  2. Vi phạm
+  3. Phiếu phép
+  4. Giờ ăn
+
+## 5. Quy tắc nghiệp vụ
+
+1. Học sinh được nhận diện bằng **mã HS**, dùng làm khoá chính. Cấp học suy ra từ khối/lớp, không suy ra từ mã HS.
+2. **Khoá cuối ngày** theo giờ Việt Nam (Asia/Ho_Chi_Minh), kiểm tra ở database. Áp dụng cho điểm danh, giờ ăn, vi phạm. Trong ngày giáo viên được sửa. Qua ngày chỉ Hiệu trưởng sửa được.
+3. Học sinh đã nghỉ học vẫn giữ lịch sử, không hiện trong danh sách hằng ngày.
+4. Không cần chế độ offline (wifi trường ổn định).
+
+## 6. Dữ liệu nguồn và nhập ban đầu
+
+- Các file trong `data/` là dữ liệu thô, **nhập một lần** vào Supabase bằng `scripts/import_excel.py` chạy trên máy cá nhân. Từ đó mọi chỉnh sửa đều làm trên web.
+- **`data/` không bao giờ được đưa lên GitHub** (có CCCD, SĐT, số định danh của trẻ vị thành niên).
+- Làm sạch khi nhập:
+  - Chuẩn hoá dân tộc: `kinh` → `Kinh`, `khmer` → `Khmer`, `hoa` → `Hoa`.
+  - Bỏ khoảng trắng thừa trong tên.
+  - GVCN gán theo lớp (học sinh thiếu tên GVCN trong file vẫn nhận GVCN của lớp).
+  - Bỏ qua cột "Ghi chú" trong file phân công.
+- 15 cán bộ quản lý chưa có email: tạo email demo `tenkhongdau@demo.local`. Hiệu trưởng đổi sang email thật trên web khi có.
+- Mật khẩu mặc định tạo ngẫu nhiên, khác nhau cho mỗi người. Script xuất ra file danh sách (không đưa lên GitHub) để phát tay.
+- **Không nhập số định danh học sinh** (quyết định 2026-12-06): app không cần, dữ liệu gốc đã có trên CSDL ngành.
+
+## 7. Kiến trúc kỹ thuật
+
+- HTML/CSS/JS thuần, chia file bằng ES modules, không cần bước build. Đặt trên **GitHub Pages**, điều hướng bằng `#hash`.
+- Backend: **Supabase** (Postgres, Auth, Storage, Edge Functions).
+  - Khoá `anon` nằm trong `js/config.js` (được phép công khai).
+  - Khoá `service_role` chỉ có trong Edge Function và trong file `.env` cục bộ của script nhập dữ liệu.
+- Thư viện qua CDN:
+  - `@supabase/supabase-js`
+  - `qrcode-generator` (vẽ QR)
+  - `jsQR` hoặc BarcodeDetector (đọc QR)
+  - SheetJS (xuất Excel)
+
+```
+index.html
+css/          base.css · layout.css · components.css · print.css
+js/
+  config.js   main.js
+  core/       router · auth · supabase · store · toast · icons · utils
+  services/   students · classes · assignments · attendance · leaves · cards · meals · violations · staff · calendar · audit · export
+  components/ statCard · studentRow · qrScanner · classPicker · ...
+  views/
+    teacher/  dashboard · attendance · leaves · cards · meals · violations
+    admin/    dashboard · violationsReport · leaves · students · classes · assignments · accounts · violationTypes · calendar · audit
+    shared/   login · changePassword
+supabase/
+  migrations/ 001_schema.sql · 002_rls.sql · 003_functions.sql
+  functions/  admin-users/    (Edge Function quản lý tài khoản)
+  seed/       violation_types.sql
+scripts/      import_excel.py · .env.example
+docs/         SPEC.md
+```
+
+Nguyên tắc: view không gọi Supabase trực tiếp mà đi qua `services/`. Thêm một lĩnh vực mới gồm 1 service, 1 view, 1 dòng trong router và 1 mã lĩnh vực trong bảng phân công.
+
+## 8. Các bảng dữ liệu chính
+
+> Thiết kế đầy đủ (cột, quan hệ, phân quyền, kịch bản thay đổi) xem tại [DATABASE.md](DATABASE.md). Bảng dưới đây chỉ là tóm tắt.
+
+| Bảng | Nội dung |
+|---|---|
+| `staff` | id (= auth user), họ tên, email, SĐT, CCCD, role (`principal`/`teacher`), active, must_change_password |
+| `classes` | id, tên (6A1), khối, cấp, năm học |
+| `students` | ma_hs (PK), họ tên, giới tính, dân tộc, card_version, status |
+| `enrollments` | ma_hs, class_id, năm học (học sinh thuộc lớp nào trong năm nào) |
+| `assignments` | staff_id, class_id, area (5 lĩnh vực), level (`edit`/`view`) |
+| `calendar_off` | ngày, buổi (hoặc cả ngày), phạm vi (toàn trường / lớp), lý do, người tạo |
+| `attendance_sessions` | class_id, ngày, buổi, trạng thái (đang làm / đã gửi / không điểm danh), lý do, người gửi, giờ gửi |
+| `attendance_records` | session_id, ma_hs, status (`present`/`excused`/`unexcused`), giờ quét, người quét |
+| `leave_requests` | ma_hs, từ ngày, đến ngày, lý do, status (`approved`/`pending`/`rejected`/`cancelled`), người tạo, người duyệt |
+| `meal_sessions` | class_id, ngày, bữa, đã chốt, người chốt |
+| `meal_logs` | meal_session_id, ma_hs, giờ vào, giờ ra, cắt cơm |
+| `violation_types` | tên, active, thứ tự (có cột `points` để trống, dành cho nâng cấp sau) |
+| `violations` | ma_hs, class_id (lưu lại tại thời điểm ghi), type_id, ngày giờ, ghi chú, đường dẫn ảnh, người ghi |
+| `audit_log` | bảng, id bản ghi, hành động, dữ liệu trước/sau, người sửa, thời điểm |
+
+## 9. Lộ trình
+
+1. ✅ Tách demo thành cấu trúc mới, chạy bằng dữ liệu giả, giao diện giữ y như demo. Có 2 chế độ. (Xong 05/12/2026. Đã có sẵn các trang Hiệu trưởng: tổng quan, duyệt phép, báo cáo vi phạm, học sinh, phân công, tài khoản, danh mục lỗi, lịch nghỉ.)
+2. ✅ Schema, RLS, danh mục lỗi. Chạy script nhập Excel và tạo tài khoản. (Xong 05/12/2026: 47 cán bộ, 32 lớp, 1064 học sinh, 224 phân công. 48 test phân quyền đạt.)
+3. ✅ Đăng nhập thật, đổi mật khẩu, phân công, chọn lớp.
+4. ✅ Chuyển từng module sang Supabase: điểm danh → phiếu phép → thẻ QR → giờ ăn → vi phạm. (Xong 05/12/2026, bỏ dữ liệu giả. 70 test chạy service trên Supabase thật đạt. Còn chờ triển khai Edge Function `admin-users` cho trang Tài khoản.)
+5. Chế độ Hiệu trưởng: nhật ký, xuất Excel, cấu hình. Triển khai lên GitHub Pages.
+
+## 10. Để sau
+
+Thi đua (theo lớp hoặc phòng), quyền cho Phó Hiệu trưởng, phòng ở, lên lớp và chuyển năm học, chế độ offline, tự xoá ảnh vi phạm cũ.

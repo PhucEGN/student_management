@@ -1,0 +1,69 @@
+/* =========================================================
+   LAYOUT: thanh bên (PC), thanh trên + thanh tab dưới (điện thoại),
+   khung nội dung, trang đăng nhập
+   ========================================================= */
+.shell { display: flex; min-height: 100vh; }
+
+/* ---- thanh bên ---- */
+.side {
+  width: 248px; flex: none; background: var(--nav-bg); color: #E6ECF5;
+  padding: 24px 14px; display: flex; flex-direction: column; gap: 20px;
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+}
+.logo { display: flex; gap: 12px; align-items: center; padding: 0 8px; }
+.logo i { width: 40px; height: 40px; border-radius: 10px; background: var(--accent); color: var(--nav-bg); display: grid; place-items: center; flex: none; }
+.logo b { display: block; font-size: 15px; }
+.logo small { color: var(--nav-mute); font-size: 12px; }
+
+.nav { display: flex; flex-direction: column; gap: 4px; }
+.nav a { display: flex; gap: 12px; align-items: center; padding: 12px; border-radius: 10px; color: var(--nav-ink); text-decoration: none; font-size: 15px; }
+.nav a:hover { background: #16304F; }
+.nav a.on { background: var(--nav-on); color: #fff; font-weight: 600; }
+
+.picker { display: flex; flex-direction: column; gap: 6px; padding: 0 8px; font-size: 12px; color: var(--nav-mute); font-weight: 600; }
+.picker select { min-height: 44px; border-radius: 10px; border: 1px solid #2D4A70; background: var(--nav-bg2); color: #fff; padding: 8px 10px; font-size: 15px; font-weight: 700; }
+
+.me { margin-top: auto; display: flex; gap: 10px; align-items: center; padding: 12px; border-radius: 12px; background: var(--nav-bg2); font-size: 13px; }
+.me small { display: block; color: var(--nav-mute); font-size: 12px; }
+.me .av { background: #8FB3E0; color: var(--nav-bg); }
+.side-links { display: flex; flex-direction: column; }
+.linkbtn { background: none; border: 0; color: var(--nav-ink); text-decoration: underline; cursor: pointer; font-size: 13px; padding: 6px 8px; text-align: left; }
+
+/* ---- nội dung ---- */
+main { flex: 1; padding: 28px clamp(16px, 3vw, 36px) 110px; display: flex; flex-direction: column; gap: 20px; max-width: 1240px; }
+.top { display: none; }
+.tabbar { display: none; }
+
+/* ---- đăng nhập / trang đứng riêng ---- */
+.login { min-height: 100vh; display: grid; place-items: center; padding: 20px; background: var(--nav-bg); }
+.login form, .login .panel { width: min(440px, 100%); background: var(--card); border-radius: 20px; padding: 28px; display: flex; flex-direction: column; gap: 16px; }
+.login .logo { padding: 0; }
+.login .logo small { color: var(--mute); }
+.demo { font-size: 12px; color: var(--mute); }
+.demo-accounts { display: flex; flex-direction: column; gap: 6px; }
+.demo-accounts button { display: flex; justify-content: space-between; gap: 8px; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--soft); cursor: pointer; font-size: 13px; }
+.demo-accounts small { color: var(--mute); }
+
+/* ---- điện thoại ---- */
+@media (max-width: 860px) {
+  .side { display: none; }
+  .top {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: var(--nav-bg); color: #fff; margin: -28px calc(-1 * clamp(16px, 3vw, 36px)) 0; padding: 12px 16px;
+  }
+  .top b { font-size: 15px; }
+  .top small { display: block; color: var(--nav-mute); font-size: 12px; }
+  .top-actions { display: flex; gap: 6px; align-items: center; flex: none; }
+  .top button, .top a.tbtn, .top select {
+    min-height: 44px; border-radius: 10px; border: 1px solid #2D4A70; background: var(--nav-bg2);
+    color: #fff; padding: 6px 10px; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center;
+  }
+  .top select { font-weight: 700; font-size: 14px; }
+  .tabbar {
+    display: grid; grid-auto-flow: column; grid-auto-columns: minmax(62px, 1fr); overflow-x: auto;
+    position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line);
+    z-index: 10; padding-bottom: env(safe-area-inset-bottom);
+  }
+  .tabbar a { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 2px; min-height: 60px; font-size: 10.5px; text-align: center; line-height: 1.2; color: var(--mute); text-decoration: none; font-weight: 600; }
+  .tabbar a.on { color: var(--brand); }
+}
