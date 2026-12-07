@@ -79,6 +79,7 @@ js/
 supabase/
   migrations/           001 bảng · 002 quyền (RLS, trigger, hàm) · 003 kho ảnh · 004 hàm gộp truy vấn
                         005 chặn tài khoản tự đăng ký · 006 nhật ký · 007 báo cáo
+                        008 tăng tốc RLS (giữ nguyên quyền)
   seed/                 danh mục lỗi, cấu hình mặc định
   setup.sql             gộp tất cả để chạy 1 lần (tạo bằng build_setup.sh)
   functions/admin-users Edge Function quản lý tài khoản
