@@ -1,0 +1,9 @@
+// Cấu hình Cloudflare Worker: chỉ phục vụ file tĩnh (index.html, css/, js/).
+// Danh sách file KHÔNG được đưa lên web nằm trong .assetsignore.
+{
+  "name": "studentmanagement",
+  "compatibility_date": "2025-06-01",
+  "assets": {
+    "directory": "./"
+  }
+}

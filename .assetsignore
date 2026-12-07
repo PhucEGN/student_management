@@ -1,0 +1,18 @@
+# File/thư mục KHÔNG đưa lên web công khai (Cloudflare Worker).
+# Web chỉ cần: index.html, css/, js/
+.git
+.gitignore
+.assetsignore
+.wrangler
+wrangler.jsonc
+node_modules
+package.json
+package-lock.json
+*.md
+docs
+supabase
+tests
+scripts
+demo
+data
+_backup
