@@ -68,6 +68,7 @@ attendance_records   meal_logs
 | the_qr | Thẻ QR | GVCN |
 | gio_an | Giờ ăn | Cán bộ quản lý |
 | vi_pham | Vi phạm | Cán bộ quản lý |
+| ve_nha | Về nhà cuối tuần | Cán bộ quản lý (sửa), GVCN (xem) — thêm ở `010_home_visits.sql` |
 
 **`assignments`**: bảng phân quyền, trái tim của hệ thống.
 
@@ -135,6 +136,10 @@ Học sinh chưa có dòng nào nghĩa là "chưa điểm danh". Có phép theo 
 **`meal_sessions`**: id, class_id, date, meal, closed, closed_by, closed_at, unique (class_id, date, meal).
 
 **`meal_logs`**: meal_session_id, ma_hs, in_at, out_at, skipped, recorded_by, PK (meal_session_id, ma_hs).
+
+**`home_visits`** (`010_home_visits.sql`): id, weekend (ngày thứ bảy, CHECK isodow = 6), ma_hs, class_id, confirmed_by, confirmed_at, unique (weekend, ma_hs). 1 dòng = 1 học sinh về nhà 1 cuối tuần; bỏ tick = xoá dòng. Trigger tự ghi người xác nhận và kiểm tra học sinh thuộc lớp. RLS: đọc theo `my_class_ids('ve_nha')`; thêm / xoá cần quyền sửa `ve_nha` và `home_visit_editable(weekend)` (cuối tuần này hoặc sau; Hiệu trưởng mọi cuối tuần). Nhật ký ghi mọi lần tick / bỏ tick. Từ `011_home_away.sql`: ai có phân công ở lớp đều ĐỌC được (để điểm danh / giờ ăn biết em nào về nhà); `is_home(ma, date, kind, slot)` + `home_covers` (chiều T6 → hết CN, theo settings `home_visit_start`) được dùng trong att_day, meal_day, school_attendance, school_meals, report_att_rows, report_meals như một loại có phép.
+
+**`gate_trips`** (`012_gate.sql`): id, ma_hs, class_id, out_at, out_by, basis (`home` / `leave` / null = ngoài danh sách), reason, in_at, in_by. Tối đa 1 lượt đang mở (in_at null) mỗi học sinh. Chỉ ghi qua `gate_scan` / `gate_undo` (security definer, chỉ bảo vệ / BGH); đọc: BGH, bảo vệ, người có phân công ở lớp. `is_home` bỏ các buổi / bữa bắt đầu sau giờ trở lại (`slot_start`). Bảo vệ = `staff.staff_type = 'bao_ve'`, trigger chặn mọi phân công lớp; email đăng nhập `<tên bỏ dấu>@taikhoan.local`.
 
 **`violations`**: id, ma_hs, class_id, type_id, occurred_at, note, photo_path (Storage: `violations/<năm học>/<lớp>/<id>.jpg`), recorded_by.
 

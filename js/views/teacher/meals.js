@@ -53,7 +53,7 @@ export default {
 
     const stats = '<div class="stats">' +
       stat('Đang trong phòng ăn', st.inside) + stat('Đã ăn xong', st.done, 'ok') +
-      stat('Cắt cơm / có phép', st.skip, 'w') + stat(closed ? 'Không đến ăn' : 'Chưa đến', st.pend, closed && st.pend ? 'b' : 'p') + '</div>';
+      stat('Cắt cơm / có phép / về nhà', st.skip, 'w') + stat(closed ? 'Không đến ăn' : 'Chưa đến', st.pend, closed && st.pend ? 'b' : 'p') + '</div>';
 
     /* ---- khung quét ---- */
     let scan = '<section class="card"><div class="head-row"><h2>Quét thẻ ra vào phòng ăn</h2><b>' + entered + ' / ' + portions + ' suất</b></div>' + progress(entered, portions);
@@ -90,6 +90,7 @@ export default {
     const notIn = students.filter(s => !logs[s.ma_hs]?.in_at).sort((a, b) => rank(a) - rank(b));
     const notHtml = notIn.map(s => {
       const lv = leaves[s.ma_hs];
+      if (lv?.home) return li({ name: s.full_name, sub: 'Về nhà cuối tuần · tự động cắt cơm', right: chip('Về nhà', 'w') });
       if (lv) return li({ name: s.full_name, sub: 'Phiếu phép #' + lv.no + ' · tự động cắt cơm', right: chip('Có phép', 'w') });
       const k = !!logs[s.ma_hs]?.skipped;
       const right = canWork

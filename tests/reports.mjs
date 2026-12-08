@@ -120,7 +120,8 @@ try {
   ok(reports.attendance.sheets[0].rows.length === 33, 'Excel chuyên cần: 32 lớp + dòng toàn trường', reports.attendance.sheets[0].rows.length);
   ok(reports.leaves.sheets[0].rows.some(r => r[0] === '#' + lv.no && r[7] === 'test báo cáo'), 'Excel phiếu phép: có phiếu vừa lập');
   ok(reports.students.sheets[1].rows.length >= 1064 && reports.students.sheets[0].rows.length === 33, 'Excel danh sách học sinh: đủ toàn trường', reports.students.sheets[1].rows.length);
-  ok(reports.staff.sheets[0].rows.length === 47, 'Excel cán bộ: 47 người', reports.staff.sheets[0].rows.length);
+  const staffCount = (await svc.get('staff?select=id')).data.length;
+  ok(reports.staff.sheets[0].rows.length === staffCount, 'Excel cán bộ: đủ mọi người (' + staffCount + ')', reports.staff.sheets[0].rows.length);
 
   const auditX = rp.auditSheets(feed, f, '');
   ok(auditX.sheets[0].rows.length === feed.length, 'Excel nhật ký: đủ số dòng');

@@ -1,12 +1,14 @@
-/* Báo cáo & xuất Excel (Hiệu trưởng): học sinh vắng, chuyên cần, phiếu phép, vi phạm, suất ăn, danh sách. */
+/* Báo cáo & xuất Excel (Hiệu trưởng): học sinh vắng, chuyên cần, phiếu phép, vi phạm, suất ăn, về nhà, danh sách. */
 import { todayVN, addDays, dmy, esc } from '../../core/utils.js';
 import { session } from '../../core/session.js';
 import * as rp from '../../services/reports.js';
 import { downloadXlsx } from '../../lib/excel.js';
 import { pageHead, options, chip, seg, empty, stat } from '../../components/ui.js';
 import { ic } from '../../core/icons.js';
+import { weekendOf, weekendChoices } from '../../services/homeVisits.js';
 
 let f = null;       // { from, to, preset, classId }
+let hvf = null;     // về nhà: { weekend, scope }
 const PREVIEW = 15;
 
 const monthStart = d => d.slice(0, 8) + '01';
@@ -31,6 +33,7 @@ const REPORTS = {
   leaves:     { build: () => rp.leavesReport(f) },
   violations: { build: () => rp.violationsReport(f) },
   meals:      { build: () => rp.mealsReport(f) },
+  home:       { build: () => rp.homeVisitsReport(hvf) },
   students:   { build: () => rp.studentsReport() },
   staff:      { build: () => rp.staffReport() },
 };
@@ -48,6 +51,7 @@ export default {
   async render() {
     const t = todayVN();
     f = f || { ...presetRange('month'), preset: 'month', classId: '' };
+    hvf = hvf || { weekend: weekendOf(), scope: '' };
     const rows = await rp.absences(f);
     const sum = rp.absenceSummary(rows);
     const top = [...sum].sort((a, b) => b.unexcused - a.unexcused || b.total - a.total).slice(0, PREVIEW);
@@ -79,6 +83,9 @@ export default {
         card('Phiếu phép', 'Tất cả phiếu phép có hiệu lực trong khoảng ngày: học sinh, lý do, số ngày, trạng thái, người lập, người duyệt.', 'leaves') +
         card('Vi phạm', 'Tổng hợp theo lớp × loại lỗi, theo từng học sinh, và chi tiết từng biên bản (giờ, ghi chú, người ghi).', 'violations') +
         card('Suất ăn', 'Số học sinh đã ăn / cắt cơm / không đến theo từng ngày và bữa, theo lớp. Dùng để đối chiếu với nhà bếp.', 'meals') +
+        card('Về nhà cuối tuần', 'Chọn 1 lớp: danh sách tên học sinh về nhà (kèm người xác nhận) và học sinh ở lại. Chọn toàn trường hoặc 1 khối: từng lớp kèm số lượng về nhà. Không phụ thuộc khoảng ngày ở trên.', 'home',
+          '<div class="row"><label class="f" style="flex:1 1 220px">Cuối tuần<select data-change="hv-week">' + options(weekendChoices(8), hvf.weekend, w => w.code) + '</select></label>' +
+          '<label class="f" style="flex:1 1 220px">Phạm vi<select data-search data-change="hv-scope">' + options(rp.homeScopes(), hvf.scope, o => o.code) + '</select></label></div>') +
         card('Danh sách học sinh', 'Toàn trường năm học ' + session.year.name + ': sĩ số theo lớp (nam/nữ) và danh sách học sinh kèm GVCN, trạng thái. Không phụ thuộc khoảng ngày.', 'students') +
         card('Cán bộ & phân công', 'Danh sách cán bộ có tài khoản, email, trạng thái, lớp chủ nhiệm và bảng phân công người × lớp × lĩnh vực.', 'staff') +
       '</div>';
@@ -98,6 +105,8 @@ export default {
 
   change: {
     'rp-class'(el, ctx) { f = { ...f, classId: el.value }; ctx.refresh(); },
+    'hv-week'(el) { hvf = { ...hvf, weekend: el.value }; },
+    'hv-scope'(el) { hvf = { ...hvf, scope: el.value }; },
   },
 
   submit: {

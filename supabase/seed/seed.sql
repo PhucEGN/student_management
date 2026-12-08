@@ -12,7 +12,8 @@ insert into public.areas (code, name, sort_order) values
   ('phieu_phep', 'Phiếu phép', 2),
   ('the_qr',     'Thẻ QR',     3),
   ('gio_an',     'Giờ ăn',     4),
-  ('vi_pham',    'Vi phạm',    5)
+  ('vi_pham',    'Vi phạm',    5),
+  ('ve_nha',     'Về nhà cuối tuần', 6)
 on conflict (code) do nothing;
 
 insert into public.settings (key, value) values

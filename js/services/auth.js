@@ -1,7 +1,7 @@
 /* Đăng nhập, đăng xuất, đổi mật khẩu, nạp phiên làm việc (quyền, lớp, cấu hình). */
 import { sb, q, rpc, friendly } from '../data/backend.js';
 import { session, clearSession } from '../core/session.js';
-import { byClass } from '../core/utils.js';
+import { byClass, loginEmail } from '../core/utils.js';
 import { CONFIG } from '../config.js';
 
 const STAFF_COLS = 'id,user_id,full_name,email,staff_type,role,position,active,must_change_password';
@@ -50,7 +50,8 @@ export async function reload() {
 }
 
 export async function login(email, password) {
-  const { data, error } = await sb.auth.signInWithPassword({ email: String(email || '').trim().toLowerCase(), password });
+  // không có @ → đăng nhập bằng tên (VD bảo vệ gõ "Lê Văn Khôi" hoặc "levankhoi")
+  const { data, error } = await sb.auth.signInWithPassword({ email: loginEmail(email), password });
   if (error) throw friendly(error);
   try {
     await loadSession(data.user.id);

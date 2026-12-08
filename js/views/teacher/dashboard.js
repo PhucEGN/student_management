@@ -8,6 +8,7 @@ import * as att from '../../services/attendance.js';
 import * as leaves from '../../services/leaves.js';
 import * as vio from '../../services/violations.js';
 import * as meals from '../../services/meals.js';
+import * as hv from '../../services/homeVisits.js';
 import { pageHead, seg, stat, li, chip, statusChip, empty, banner } from '../../components/ui.js';
 import { violationRow } from '../../components/violationRow.js';
 
@@ -69,11 +70,12 @@ export default {
     const names = Object.fromEntries(students.map(s => [s.ma_hs, s.full_name]));
 
     // Các khối độc lập nhau → tải song song cho nhanh
-    const [a, vioList, leaveList, meal] = await Promise.all([
+    const [a, vioList, leaveList, meal, home] = await Promise.all([
       can('diem_danh', c.id) ? attendanceBlock(c, t, students) : null,
       can('vi_pham', c.id) ? vio.listByClass(c.id, { from: addDays(t, -6), to: t }) : null,
       can('phieu_phep', c.id) ? leaves.listByClass(c.id) : null,
       can('gio_an', c.id) ? mealCard(c, t) : null,
+      can('ve_nha', c.id) ? hv.listByClass(c.id, hv.weekendOf(t)) : null,
     ]);
 
     const cards = [];
@@ -90,6 +92,13 @@ export default {
         '</div><a href="#phieu-phep" class="strong">Lập phiếu phép →</a></section>');
     }
     if (meal) cards.push(meal);
+    if (home) {
+      const going = students.filter(s => home[s.ma_hs]);
+      cards.push('<section class="card"><div class="head-row"><h2>Về nhà cuối tuần · ' + esc(hv.weekendLabel(hv.weekendOf(t))) + '</h2>' + chip(going.length + '/' + students.length, going.length ? 'ok' : 'm') + '</div>' +
+        '<div class="list">' + (going.slice(0, 6).map(s => li({ name: s.full_name, sub: 'Mã HS ' + s.ma_hs, right: chip('Về nhà', 'ok') })).join('') || empty('Chưa có học sinh nào đăng ký về nhà.')) +
+        (going.length > 6 ? '<p class="tiny sub">… và ' + (going.length - 6) + ' học sinh khác</p>' : '') + '</div>' +
+        '<a href="#ve-nha" class="strong">' + (can('ve_nha', c.id, true) ? 'Xác nhận học sinh về nhà →' : 'Xem danh sách →') + '</a></section>');
+    }
 
     return pageHead(vnDate(t), 'Lớp ' + c.name + ' · ' + students.length + ' học sinh') + (a ? a.top : '') +
       '<div class="grid">' + cards.join('') + '</div>';

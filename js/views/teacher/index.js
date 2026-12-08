@@ -9,5 +9,6 @@ import meals from './meals.js';
 import leaves from './leaves.js';
 import violations from './violations.js';
 import cards from './cards.js';
+import homeVisits from './homeVisits.js';
 
-export const TEACHER_VIEWS = [dashboard, attendance, meals, leaves, violations, cards];
+export const TEACHER_VIEWS = [dashboard, attendance, meals, leaves, violations, homeVisits, cards];

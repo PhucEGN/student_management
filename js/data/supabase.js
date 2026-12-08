@@ -23,7 +23,7 @@ export function friendly(err) {
   const code = err.code || '';
   let text;
   if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(msg)) text = 'Không kết nối được máy chủ. Kiểm tra mạng rồi thử lại.';
-  else if (code === 'invalid_credentials' || /Invalid login credentials/i.test(msg)) text = 'Email hoặc mật khẩu không đúng.';
+  else if (code === 'invalid_credentials' || /Invalid login credentials/i.test(msg)) text = 'Email / tên đăng nhập hoặc mật khẩu không đúng.';
   else if (code === 'user_banned' || /banned/i.test(msg)) text = 'Tài khoản đã bị khoá. Liên hệ Hiệu trưởng.';
   else if (code === 'same_password' || /should be different/i.test(msg)) text = 'Mật khẩu mới phải khác mật khẩu cũ.';
   else if (code === 'weak_password' || /Password should/i.test(msg)) text = 'Mật khẩu mới quá yếu. Hãy dùng ít nhất ' + CONFIG.minPasswordLength + ' ký tự, có cả chữ và số.';

@@ -11,7 +11,9 @@
     "sql": "node scripts/run_sql.mjs",
     "test:reports": "node tests/reports.mjs",
     "test:cards": "node tests/cards.mjs",
-    "test:monitors": "node tests/monitors.mjs"
+    "test:monitors": "node tests/monitors.mjs",
+    "test:home": "node tests/homeVisits.mjs",
+    "test:gate": "node tests/gate.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.120.0",

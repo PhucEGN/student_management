@@ -5,7 +5,7 @@
  */
 import { rpc } from '../data/backend.js';
 import { session, guardPrincipal, staffName, AREAS, sessionName, mealName } from '../core/session.js';
-import { dmy, hm, dateOf } from '../core/utils.js';
+import { dmy, ddmm, hm, dateOf, addDays } from '../core/utils.js';
 import { listTypes } from './violations.js';
 import { LEAVE_STATUS } from './leaves.js';
 import { STUDENT_STATUS } from './students.js';
@@ -17,6 +17,7 @@ export const AUDIT_GROUPS = {
   violation:  { name: 'Vi phạm',                tables: ['violations'] },
   attendance: { name: 'Điểm danh',              tables: ['attendance_sessions', 'attendance_records'] },
   meal:       { name: 'Giờ ăn',                 tables: ['meal_sessions', 'meal_logs'] },
+  home:       { name: 'Về nhà & ra vào cổng',   tables: ['home_visits', 'gate_trips'] },
   student:    { name: 'Học sinh & lớp',         tables: ['students', 'enrollments', 'classes'] },
   staff:      { name: 'Tài khoản & phân công',  tables: ['staff', 'assignments'] },
   config:     { name: 'Danh mục & cấu hình',    tables: ['violation_types', 'calendar_off', 'settings', 'school_years'] },
@@ -105,6 +106,20 @@ function describe(r, { typeNames }) {
       else text = (r.action === 'insert' ? 'Mở ' : r.action === 'delete' ? 'Xoá ' : 'Sửa ') + where;
       break;
     }
+    case 'home_visits': {
+      const wk = d.weekend ? ' cuối tuần ' + ddmm(d.weekend) + '–' + ddmm(addDays(d.weekend, 1)) : '';
+      if (r.action === 'insert') text = 'Xác nhận về nhà: ' + who + wk;
+      else if (r.action === 'delete') text = 'Bỏ xác nhận về nhà: ' + who + wk;
+      else text = 'Sửa đăng ký về nhà của ' + who + wk;
+      break;
+    }
+    case 'gate_trips': {
+      const at = d.out_at ? ' (ra cổng ' + hm(d.out_at) + ' ' + dmy(dateOf(d.out_at)) + ')' : '';
+      if (r.action === 'delete') text = 'Huỷ lượt ra cổng của ' + who + at;
+      else if (o.in_at && !n.in_at) text = 'Huỷ lượt trở lại trường của ' + who + at;
+      else text = 'Sửa lượt ra vào cổng của ' + who + at;
+      break;
+    }
     case 'students': {
       const name = d.full_name + ' (mã ' + d.ma_hs + ')';
       if (r.action === 'insert') text = 'Thêm học sinh ' + name;
@@ -174,10 +189,10 @@ const FIELD = {
   skip_reason: 'Lý do không điểm danh', closed: 'Đã chốt', in_at: 'Giờ vào', out_at: 'Giờ ra', skipped: 'Cắt cơm',
   scanned_at: 'Giờ quét', method: 'Cách ghi', recorded_by: 'Người ghi', submitted_by: 'Người gửi', submitted_at: 'Giờ gửi',
   approved_by: 'Người duyệt', approved_at: 'Giờ duyệt', created_by: 'Người lập', date: 'Ngày', session: 'Buổi', meal: 'Bữa',
-  name: 'Tên', value: 'Giá trị', photo_path: 'Ảnh', card_version: 'Lần cấp thẻ', position: 'Chức vụ', staff_type: 'Loại cán bộ',
+  name: 'Tên', value: 'Giá trị', weekend: 'Cuối tuần (thứ bảy)', out_at: 'Giờ ra cổng', out_by: 'Bảo vệ cho ra', in_by: 'Bảo vệ ghi trở lại', basis: 'Căn cứ', confirmed_by: 'Người xác nhận', confirmed_at: 'Lúc xác nhận', photo_path: 'Ảnh', card_version: 'Lần cấp thẻ', position: 'Chức vụ', staff_type: 'Loại cán bộ',
 };
 const SKIP = new Set(['id', 'no', 'created_at', 'updated_at', 'session_id', 'meal_session_id', 'user_id', 'must_change_password', 'school_year_id', 'sort_order', 'points', 'description', 'occurred_at', 'grade', 'level_code', 'cccd', 'subjects', 'role', 'key', 'closed_at', 'closed_by']);
-const STAFF_KEYS = new Set(['recorded_by', 'submitted_by', 'approved_by', 'created_by', 'staff_id', 'homeroom_staff_id']);
+const STAFF_KEYS = new Set(['recorded_by', 'submitted_by', 'approved_by', 'created_by', 'staff_id', 'homeroom_staff_id', 'confirmed_by', 'out_by', 'in_by']);
 
 function fmt(k, v, table, typeNames) {
   if (v == null || v === '') return '—';

@@ -13,7 +13,7 @@ export default {
 
   async render() {
     const [classes, staffAll] = await Promise.all([listClassesDetailed(), listStaff()]);
-    const staff = staffAll.filter(s => s.role !== 'principal' && s.staff_type !== 'lop_truong'); // lớp trưởng: trang Lớp trưởng
+    const staff = staffAll.filter(s => s.role !== 'principal' && !['lop_truong', 'bao_ve'].includes(s.staff_type)); // lớp trưởng, bảo vệ: không phân công lớp
     const teachers = staff.filter(s => s.staff_type === 'giao_vien' && s.active);
     if (!staff.some(s => s.id === staffId)) staffId = staff[0]?.id || null;
     const asg = staffId ? await listAssignments(staffId) : [];

@@ -4,14 +4,16 @@
  * Mỗi hàm trả về { filename, sheets } để đưa thẳng cho lib/excel.js.
  */
 import { sb, q, all } from '../data/backend.js';
-import { session, guardPrincipal, principalTitle, staffName, sessionName, mealName, AREAS } from '../core/session.js';
+import { session, guardPrincipal, principalTitle, staffName, sessionName, mealName, AREAS, STAFF_TYPE_NAME } from '../core/session.js';
 
 /** Thứ tự trong danh sách cán bộ: Hiệu trưởng, Phó hiệu trưởng, rồi những người khác. */
 const bghRank = s => s.role !== 'principal' ? 2 : principalTitle(s) === 'Hiệu trưởng' ? 0 : 1;
 import { dmy, ddmm, hm, dateOf, dowOf, SDOW, byClass, byName, daysBetween } from '../core/utils.js';
-import { STAFF_TYPE } from './staff.js';
 import { LEAVE_STATUS } from './leaves.js';
-import { STUDENT_STATUS } from './students.js';
+import { STUDENT_STATUS, listByClass } from './students.js';
+import { listClassesDetailed } from './classes.js';
+import { schoolWeekend, weekendLong, grades } from './homeVisits.js';
+import { weekendTrips, latestBy } from './gate.js';
 
 export const ABSENCE = { excused: 'Vắng có phép', unexcused: 'Vắng không phép', pending: 'Chưa xác nhận' };
 
@@ -236,6 +238,77 @@ export async function mealsReport({ from, to }) {
   };
 }
 
+/* ---------- 5b. Về nhà cuối tuần ---------- */
+/** Phạm vi xuất: '' = toàn trường, 'g:6' = khối 6, còn lại = id lớp. */
+export const homeScopes = () => [
+  { code: '', name: 'Toàn trường (theo lớp, kèm số lượng)' },
+  ...grades().map(g => ({ code: 'g:' + g, name: 'Khối ' + g + ' (theo lớp, kèm số lượng)' })),
+  ...[...session.classes].sort(byClass).map(c => ({ code: c.id, name: 'Lớp ' + c.name + ' (chi tiết tên học sinh)' })),
+];
+
+export async function homeVisitsReport({ weekend, scope = '' }) {
+  guardPrincipal();
+  const [classes, rows, allTrips] = await Promise.all([listClassesDetailed(), schoolWeekend(weekend), weekendTrips(weekend)]);
+  const trips = latestBy(allTrips);
+  const outAt = ma => (trips[ma] ? stamp(trips[ma].out_at) : ''), inAt = ma => (trips[ma]?.in_at ? stamp(trips[ma].in_at) : '');
+  const cname = id => classes.find(c => c.id === id)?.name || '';
+  const extraSheet = list => ({
+    name: 'Ra cổng ngoài DS',
+    title: [...title('HỌC SINH RA CỔNG KHÔNG CÓ TRONG DANH SÁCH VỀ NHÀ / PHIẾU PHÉP'), when],
+    head: ['STT', 'Lớp', 'Mã HS', 'Họ tên', 'Lý do', 'Ra cổng', 'Trở lại', 'Bảo vệ cho ra'],
+    rows: list.map((t, i) => [i + 1, cname(t.class_id), t.ma_hs, t.full_name, t.reason || '', stamp(t.out_at), t.in_at ? stamp(t.in_at) : '', staffName(t.out_by)]),
+  });
+  const when = 'Cuối tuần ' + weekendLong(weekend);
+  const cls = scope && !scope.startsWith('g:') && classes.find(c => c.id === scope);
+
+  if (cls) {
+    const students = await listByClass(cls.id);
+    const going = new Map(rows.filter(r => r.class_id === cls.id).map(r => [r.ma_hs, r]));
+    const goList = students.filter(s => going.has(s.ma_hs));
+    // học sinh đã đăng ký nhưng nay không còn trong danh sách lớp (chuyển lớp / nghỉ) vẫn hiện để đối chiếu
+    for (const r of going.values()) if (!students.some(s => s.ma_hs === r.ma_hs)) goList.push({ ma_hs: r.ma_hs, full_name: r.full_name, gender: '' });
+    const stay = students.filter(s => !going.has(s.ma_hs));
+    const head = ['STT', 'Mã HS', 'Họ tên', 'Giới tính'];
+    return {
+      filename: 'Ve-nha_' + cls.name + '_' + weekend + '.xlsx',
+      sheets: [
+        {
+          name: 'Về nhà',
+          title: [...title('DANH SÁCH HỌC SINH VỀ NHÀ CUỐI TUẦN – LỚP ' + cls.name), when,
+            'GVCN: ' + (cls.homeroom_name || '—') + ' · Sĩ số: ' + students.length + ' · Về nhà: ' + goList.length + ' · Ở lại trường: ' + stay.length],
+          head: [...head, 'Người xác nhận', 'Lúc xác nhận', 'Ra cổng', 'Trở lại trường'],
+          rows: goList.map((s, i) => { const g = going.get(s.ma_hs); return [i + 1, s.ma_hs, s.full_name, s.gender || '', staffName(g.confirmed_by), stamp(g.confirmed_at), outAt(s.ma_hs), inAt(s.ma_hs)]; }),
+        },
+        {
+          name: 'Ở lại trường',
+          title: [...title('DANH SÁCH HỌC SINH Ở LẠI TRƯỜNG CUỐI TUẦN – LỚP ' + cls.name), when],
+          head,
+          rows: stay.map((s, i) => [i + 1, s.ma_hs, s.full_name, s.gender || '']),
+        },
+        extraSheet(allTrips.filter(t => !t.basis && t.class_id === cls.id)),
+      ],
+    };
+  }
+
+  const grade = scope.startsWith('g:') ? +scope.slice(2) : null;
+  const list = classes.filter(c => grade == null || c.grade === grade);
+  const sum = list.map(c => {
+    const rs = rows.filter(r => r.class_id === c.id), n = rs.length;
+    return [c.name, c.homeroom_name || '', c.size, n, Math.max(0, c.size - n), rs.filter(r => trips[r.ma_hs]).length, rs.filter(r => trips[r.ma_hs]?.in_at).length];
+  });
+  const tot = k => sum.reduce((s, r) => s + r[k], 0);
+  const label = grade == null ? 'TOÀN TRƯỜNG' : 'KHỐI ' + grade;
+  return {
+    filename: 'Ve-nha_' + (grade == null ? 'toan-truong' : 'khoi-' + grade) + '_' + weekend + '.xlsx',
+    sheets: [{
+      name: 'Theo lớp',
+      title: [...title('SỐ HỌC SINH VỀ NHÀ CUỐI TUẦN – ' + label), when],
+      head: ['Lớp', 'GVCN', 'Sĩ số', 'Số HS về nhà', 'Ở lại trường', 'Đã ra cổng', 'Đã trở lại'],
+      rows: [...sum, ['TỔNG ' + label, '', tot(2), tot(3), tot(4), tot(5), tot(6)]],
+    }, extraSheet(allTrips.filter(t => !t.basis && list.some(c => c.id === t.class_id)))],
+  };
+}
+
 /* ---------- 6. Danh sách học sinh ---------- */
 export async function studentsReport() {
   guardPrincipal();
@@ -289,7 +362,7 @@ export async function staffReport() {
         title: title('DANH SÁCH CÁN BỘ CÓ TÀI KHOẢN / PHÂN CÔNG'),
         head: ['STT', 'Họ tên', 'Loại', 'Chức vụ', 'Email đăng nhập', 'SĐT', 'Tài khoản', 'Trạng thái', 'Chủ nhiệm lớp', 'Các lớp được phân công'],
         rows: staff.sort((a, b) => bghRank(a) - bghRank(b) || byName(a, b)).map((s, i) => [
-          i + 1, s.full_name, s.role === 'principal' ? principalTitle(s) : s.staff_type === 'lop_truong' ? 'Lớp trưởng (học sinh)' : STAFF_TYPE[s.staff_type] || s.staff_type, s.position || '', s.email, s.phone || '',
+          i + 1, s.full_name, s.role === 'principal' ? principalTitle(s) : STAFF_TYPE_NAME[s.staff_type] || s.staff_type, s.position || '', s.email, s.phone || '',
           s.user_id ? 'Đã có' : 'Chưa có', s.active ? 'Hoạt động' : 'Đã khoá',
           classes.filter(c => c.homeroom_staff_id === s.id).map(c => c.name).join(', '),
           order([...new Set(asg.filter(a => a.staff_id === s.id).map(a => cname(a.class_id)))], names).join(', '),

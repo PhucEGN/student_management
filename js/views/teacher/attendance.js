@@ -63,7 +63,8 @@ export default {
         editable && !isMonitor() ? '<button class="btn ghost none" data-act="unskip">Điểm danh lại</button>' : '');
     }
 
-    const { students, rec, leaves, stats } = day;
+    const { students, rec, leaves, stats, gate } = day;
+    const gateNote = ma => gate[ma] ? ' · Đã ra cổng ' + hm(gate[ma].out_at) + (gate[ma].basis ? '' : ' (' + (gate[ma].reason || '') + ')') : '';
     const sent = day.status === 'da_gui';
     const canWork = editable && !sent;
 
@@ -85,11 +86,12 @@ export default {
     const absent = students.filter(s => rec[s.ma_hs]?.status !== 'present');
     const absHtml = absent.map(s => {
       const lv = leaves[s.ma_hs];
-      if (lv) return li({ name: s.full_name, sub: 'Phiếu phép #' + lv.no + ' · ' + lv.reason, right: chip('Có phép', 'w') });
+      if (lv?.home) return li({ name: s.full_name, sub: 'Về nhà cuối tuần (cán bộ quản lý đã xác nhận)' + gateNote(s.ma_hs), right: chip('Về nhà', 'w') });
+      if (lv) return li({ name: s.full_name, sub: 'Phiếu phép #' + lv.no + ' · ' + lv.reason + gateNote(s.ma_hs), right: chip('Có phép', 'w') });
       const a = rec[s.ma_hs]?.status;
       const right = canWork ? absencePick(s, a)
         : a === 'excused' ? chip('Có phép', 'w') : a === 'unexcused' ? chip('Không lý do', 'b') : chip('Chưa điểm danh', 'm');
-      return li({ name: s.full_name, sub: 'Mã HS ' + s.ma_hs, right });
+      return li({ name: s.full_name, sub: 'Mã HS ' + s.ma_hs + gateNote(s.ma_hs), right });
     }).join('');
     const absentCard = '<section class="card"><h2 class="c-b">Chưa có mặt (' + absent.length + ')</h2><div class="list">' +
       (absHtml || empty('Cả lớp đã có mặt.')) + '</div>' +

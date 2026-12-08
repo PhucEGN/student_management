@@ -15,6 +15,9 @@ export const CONFIG = {
   /* Nội dung mã QR trên thẻ: <qrPrefix>|<mã HS>|v<phiên bản thẻ> */
   qrPrefix: 'HSNT',
 
+  /* Tài khoản đăng nhập bằng TÊN (bảo vệ): "Lê Văn Khôi" → levankhoi@<loginDomain> (không phải email thật) */
+  loginDomain: 'taikhoan.local',
+
   /* Độ dài tối thiểu của mật khẩu người dùng tự đặt */
   minPasswordLength: 8,
 };

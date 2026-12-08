@@ -11,7 +11,7 @@
  *     input  [data-input="x"]   → view.input.x(el, ctx, event)
  *   Lỗi ném ra từ các hàm trên được hiện thành thông báo.
  */
-import { session, isPrincipal, isMonitor, principalTitle, can } from './core/session.js';
+import { session, isPrincipal, isMonitor, isGuard, principalTitle, can } from './core/session.js';
 import { state, ensureClass, setClassId, currentClass } from './core/state.js';
 import { toast } from './core/toast.js';
 import { esc } from './core/utils.js';
@@ -25,6 +25,7 @@ import login from './views/shared/login.js';
 import changePassword from './views/shared/changePassword.js';
 import { TEACHER_VIEWS } from './views/teacher/index.js';
 import { ADMIN_VIEWS } from './views/admin/index.js';
+import { GUARD_VIEWS } from './views/guard/index.js';
 
 const app = document.getElementById('app');
 let current = null; // trang đang hiển thị
@@ -36,6 +37,7 @@ const ctx = { refresh: () => (painting = render()), toast, go: id => { location.
 /* ---------- menu & nhãn ---------- */
 function navFor() {
   if (isPrincipal()) return ADMIN_VIEWS;
+  if (isGuard()) return GUARD_VIEWS;
   if (isMonitor()) return TEACHER_VIEWS.filter(v => v.area === 'diem_danh' && can(v.area, state.classId, false));
   return TEACHER_VIEWS.filter(v => !v.area || can(v.area, state.classId, false));
 }
@@ -43,6 +45,7 @@ function navFor() {
 function roleLabel() {
   const u = session.user;
   if (isPrincipal()) return principalTitle() + ' · toàn trường';
+  if (isGuard()) return 'Bảo vệ · cổng trường';
   if (isMonitor()) return 'Lớp trưởng ' + session.classes.map(c => c.name).join(', ');
   const home = session.classes.filter(c => c.homeroom_staff_id === u.id).map(c => c.name);
   if (home.length) return 'GVCN ' + home.join(', ');
@@ -74,19 +77,19 @@ async function render() {
     if (!session.user) return paint(my, login, await login.render(ctx));
     if (session.user.must_change_password) return paint(my, changePassword, await changePassword.render(ctx));
 
-    const admin = isPrincipal();
-    if (!admin) ensureClass();
+    const admin = isPrincipal(), guardMode = isGuard();
+    if (!admin && !guardMode) ensureClass();
     const nav = navFor();
     const id = location.hash.slice(1);
     const view = id === changePassword.id ? changePassword : nav.find(v => v.id === id) || nav[0];
-    const body = !admin && !session.classes.length ? noAssignment() : await view.render(ctx);
+    const body = !admin && !guardMode && !session.classes.length ? noAssignment() : await view.render(ctx);
     const cls = currentClass();
 
     paint(my, view, renderShell({
-      modeLabel: admin ? 'Chế độ ' + principalTitle() : isMonitor() ? 'Chế độ Lớp trưởng' : 'Chế độ Giáo viên',
+      modeLabel: admin ? 'Chế độ ' + principalTitle() : guardMode ? 'Chế độ Bảo vệ' : isMonitor() ? 'Chế độ Lớp trưởng' : 'Chế độ Giáo viên',
       nav, current: view.id, user: session.user, roleLabel: roleLabel(),
-      topTitle: admin ? principalTitle() : cls ? 'Lớp ' + cls.name : 'Giáo viên',
-      classes: admin ? [] : session.classes, classId: state.classId,
+      topTitle: admin ? principalTitle() : guardMode ? 'Cổng trường' : cls ? 'Lớp ' + cls.name : 'Giáo viên',
+      classes: admin || guardMode ? [] : session.classes, classId: state.classId,
       body,
     }));
   } catch (err) {

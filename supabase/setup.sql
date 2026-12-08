@@ -1,6 +1,6 @@
 -- =====================================================================
 -- setup.sql — FILE TỰ SINH, đừng sửa trực tiếp. Gộp từ:
---   migrations/001_schema.sql … 009_class_monitors.sql, seed/seed.sql
+--   migrations/001_schema.sql … 012_gate.sql, seed/seed.sql
 -- Tạo lại: bash supabase/build_setup.sh
 -- Chạy 1 lần trên database trống (SQL Editor → dán → Run). Lỗi ở đâu cũng huỷ toàn bộ.
 -- =====================================================================
@@ -1332,6 +1332,642 @@ create trigger att_session_monitor before insert or update on public.attendance_
 
 
 -- =====================================================================
+-- 010_home_visits.sql — VỀ NHÀ CUỐI TUẦN
+--
+-- Học sinh liên hệ cán bộ quản lý; cán bộ tick tên để xác nhận em đó về nhà vào cuối tuần.
+-- Đăng ký được bất cứ ngày nào trong tuần, cho cuối tuần này hoặc cuối tuần sau.
+-- 1 dòng home_visits = 1 học sinh về nhà 1 cuối tuần (bỏ tick = xoá dòng).
+-- Cuối tuần được gọi theo ngày THỨ BẢY của nó (cột weekend).
+--
+-- Quyền: lĩnh vực mới 've_nha' trong bảng phân công (nhánh "Về nhà" ở trang Phân công).
+--   * Cán bộ quản lý đang phụ trách giờ ăn của lớp nào → được quyền SỬA về nhà ở lớp đó.
+--   * GVCN → quyền XEM (giống giờ ăn, vi phạm).
+--   * Hiệu trưởng / Phó hiệu trưởng: xem, sửa mọi lớp, mọi cuối tuần.
+-- Khoá: giáo viên chỉ sửa cuối tuần này và cuối tuần sau; cuối tuần đã qua chỉ Hiệu trưởng sửa.
+-- =====================================================================
+
+insert into public.areas (code, name, sort_order) values ('ve_nha', 'Về nhà cuối tuần', 6)
+on conflict (code) do nothing;
+
+-- Thứ bảy của cuối tuần chứa / sắp tới ngày p (T2–T7 → thứ bảy tuần đó; CN → thứ bảy hôm qua)
+create or replace function public.weekend_of(p date) returns date
+language sql immutable as $$ select p + (6 - extract(isodow from p))::int $$;
+
+create table if not exists public.home_visits (
+  id            uuid primary key default gen_random_uuid(),
+  weekend       date not null check (extract(isodow from weekend) = 6),   -- thứ bảy
+  ma_hs         text not null references public.students(ma_hs) on update cascade,
+  class_id      uuid not null references public.classes(id),             -- lớp lúc đăng ký
+  confirmed_by  uuid references public.staff(id) on delete set null,
+  confirmed_at  timestamptz not null default now(),
+  unique (weekend, ma_hs)
+);
+create index if not exists home_visits_class on public.home_visits (class_id, weekend);
+create index if not exists home_visits_weekend on public.home_visits (weekend);
+
+-- cuối tuần còn sửa được không
+create or replace function public.home_visit_editable(p_weekend date) returns boolean
+language sql stable security definer set search_path = public as $$
+  select public.is_principal()
+      or p_weekend between public.weekend_of(public.today_vn()) and public.weekend_of(public.today_vn()) + 7
+$$;
+
+-- tự ghi người xác nhận; học sinh phải đang học đúng lớp đó
+create or replace function public.trg_home_visit() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  new.confirmed_by := public.my_staff_id();
+  new.confirmed_at := now();
+  if not exists (select 1 from enrollments e join school_years y on y.id = e.school_year_id and y.is_current
+                 where e.ma_hs = new.ma_hs and e.class_id = new.class_id) then
+    raise exception 'Học sinh này không thuộc lớp đã chọn.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists home_visit_stamp on public.home_visits;
+create trigger home_visit_stamp before insert or update on public.home_visits
+  for each row execute function public.trg_home_visit();
+
+-- nhật ký: ghi mọi lần tick / bỏ tick (ít dòng, Hiệu trưởng cần biết ai xác nhận)
+drop trigger if exists audit on public.home_visits;
+create trigger audit after insert or update or delete on public.home_visits
+  for each row execute function public.trg_audit();
+
+-- ---------- RLS ----------
+grant select, insert, update, delete on public.home_visits to authenticated;
+grant all on public.home_visits to service_role;
+alter table public.home_visits enable row level security;
+
+drop policy if exists hv_read on public.home_visits;
+create policy hv_read on public.home_visits for select to authenticated
+  using ((select public.is_principal()) or class_id in (select unnest(public.my_class_ids('ve_nha'))));
+drop policy if exists hv_insert on public.home_visits;
+create policy hv_insert on public.home_visits for insert to authenticated
+  with check (public.can('ve_nha', class_id, true) and public.home_visit_editable(weekend));
+drop policy if exists hv_delete on public.home_visits;
+create policy hv_delete on public.home_visits for delete to authenticated
+  using (public.can('ve_nha', class_id, true) and public.home_visit_editable(weekend));
+drop policy if exists hv_update on public.home_visits;
+create policy hv_update on public.home_visits for update to authenticated
+  using ((select public.is_principal())) with check ((select public.is_principal()));
+
+-- ---------- phân công ban đầu ----------
+-- cán bộ quản lý phụ trách giờ ăn lớp nào → sửa về nhà lớp đó
+insert into public.assignments (staff_id, class_id, area_code, level)
+  select a.staff_id, a.class_id, 've_nha', 'edit'
+  from public.assignments a join public.staff s on s.id = a.staff_id
+  where s.staff_type = 'can_bo_quan_ly' and a.area_code = 'gio_an' and a.level = 'edit'
+on conflict (staff_id, class_id, area_code) do nothing;
+-- GVCN → xem
+insert into public.assignments (staff_id, class_id, area_code, level)
+  select c.homeroom_staff_id, c.id, 've_nha', 'view'
+  from public.classes c join public.school_years y on y.id = c.school_year_id and y.is_current
+  where c.homeroom_staff_id is not null
+on conflict (staff_id, class_id, area_code) do nothing;
+
+-- Đổi GVCN cho lớp chưa có GVCN: quyền mặc định có thêm "Về nhà" (xem). Phần còn lại giữ như 002.
+create or replace function public.set_homeroom(p_class uuid, p_staff uuid) returns void
+language plpgsql security definer set search_path = public as $$
+declare old_staff uuid;
+begin
+  if not public.is_principal() then raise exception 'Chỉ Hiệu trưởng.'; end if;
+  select homeroom_staff_id into old_staff from classes where id = p_class;
+  if old_staff is not distinct from p_staff then return; end if;
+  update classes set homeroom_staff_id = p_staff where id = p_class;
+  if p_staff is null then return; end if;
+  if old_staff is not null and exists (select 1 from assignments where staff_id = old_staff and class_id = p_class) then
+    insert into assignments (staff_id, class_id, area_code, level)
+      select p_staff, class_id, area_code, level from assignments where staff_id = old_staff and class_id = p_class
+      on conflict (staff_id, class_id, area_code) do update
+        set level = case when excluded.level = 'edit' then 'edit' else assignments.level end;
+    delete from assignments where staff_id = old_staff and class_id = p_class;
+  else
+    insert into assignments (staff_id, class_id, area_code, level)
+      values (p_staff, p_class, 'diem_danh', 'edit'), (p_staff, p_class, 'phieu_phep', 'edit'), (p_staff, p_class, 'the_qr', 'edit'),
+             (p_staff, p_class, 'gio_an', 'view'), (p_staff, p_class, 'vi_pham', 'view'), (p_staff, p_class, 've_nha', 'view')
+      on conflict (staff_id, class_id, area_code) do nothing;
+  end if;
+end $$;
+
+
+-- =====================================================================
+-- 011_home_away.sql — Học sinh VỀ NHÀ CUỐI TUẦN được tính như có phép ở điểm danh và giờ ăn
+--
+-- Học sinh được xác nhận về nhà cuối tuần W (thứ bảy) vắng từ CHIỀU THỨ SÁU đến hết chủ nhật:
+--   * thứ sáu: từ buổi / bữa ghi trong settings.home_visit_start trở đi
+--     (mặc định buổi chiều điểm danh, bữa tối giờ ăn) — Hiệu trưởng đổi được trong bảng settings;
+--   * thứ bảy, chủ nhật: mọi buổi, mọi bữa.
+-- Như phiếu phép: có mặt / đã vào ăn vẫn được ghi bình thường (em về trễ, trở lại sớm).
+-- Thứ tự ưu tiên giữ nguyên: có mặt > có phép (phiếu phép, về nhà, đánh "có phép") > không phép > chưa xác nhận.
+--
+-- Ai điểm danh / quản lý giờ ăn lớp nào cũng cần biết em nào về nhà (kể cả lớp trưởng),
+-- nên quyền ĐỌC home_visits mở cho mọi người có phân công ở lớp đó (giống phiếu phép).
+-- Quyền SỬA vẫn chỉ theo lĩnh vực 've_nha'.
+--
+-- Sửa kèm: class_leaves_on trả thêm số phiếu ("no") — trước đây web hiện "Phiếu phép #undefined".
+-- =====================================================================
+
+insert into public.settings (key, value) values ('home_visit_start', '{"diem_danh":"chieu","gio_an":"toi"}')
+on conflict (key) do nothing;
+
+drop policy if exists hv_read on public.home_visits;
+create policy hv_read on public.home_visits for select to authenticated
+  using ((select public.is_principal()) or class_id in (select unnest(public.my_class_ids())));
+
+-- Vị trí (1, 2, 3...) của buổi / bữa trong cấu hình. p_kind: 'diem_danh' | 'gio_an'
+create or replace function public.slot_ord(p_kind text, p_code text) returns int
+language sql stable security definer set search_path = public as $$
+  select x.ord::int from settings s, jsonb_array_elements(s.value) with ordinality x(v, ord)
+  where s.key = case p_kind when 'diem_danh' then 'attendance_sessions' else 'meals' end
+    and x.v ->> 'code' = p_code
+$$;
+
+-- Buổi / bữa này có nằm trong thời gian về nhà cuối tuần không (chiều T6 → hết CN)
+create or replace function public.home_covers(p_date date, p_kind text, p_slot text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select case extract(isodow from p_date)::int
+    when 6 then true
+    when 7 then true
+    when 5 then coalesce(public.slot_ord(p_kind, p_slot) >= public.slot_ord(p_kind,
+                  coalesce((select value ->> p_kind from settings where key = 'home_visit_start'),
+                           case p_kind when 'diem_danh' then 'chieu' else 'toi' end)), false)
+    else false end
+$$;
+
+-- Học sinh p_ma có về nhà vào buổi / bữa đó không
+create or replace function public.is_home(p_ma text, p_date date, p_kind text, p_slot text) returns boolean
+language sql stable set search_path = public as $$
+  select public.home_covers(p_date, p_kind, p_slot)
+     and exists (select 1 from home_visits h where h.weekend = public.weekend_of(p_date) and h.ma_hs = p_ma)
+$$;
+
+-- Phép đã duyệt (kèm số phiếu)
+create or replace function public.class_leaves_on(p_class uuid, p_date date) returns jsonb
+language sql stable set search_path = public as $$
+  select coalesce(jsonb_object_agg(l.ma_hs, jsonb_build_object(
+           'id', l.id, 'no', l.no, 'ma_hs', l.ma_hs, 'from_date', l.from_date, 'to_date', l.to_date, 'reason', l.reason)), '{}'::jsonb)
+  from leave_requests l
+  join enrollments e on e.ma_hs = l.ma_hs and e.class_id = p_class
+  join school_years y on y.id = e.school_year_id and y.is_current
+  where l.status = 'approved' and p_date between l.from_date and l.to_date
+$$;
+
+-- Vắng có lý do của lớp vào 1 buổi / bữa: { ma_hs: phiếu phép | {home:true, reason:'Về nhà cuối tuần'} }
+-- Có cả phiếu phép lẫn về nhà thì hiện phiếu phép.
+create or replace function public.class_away_on(p_class uuid, p_date date, p_kind text, p_slot text) returns jsonb
+language sql stable set search_path = public as $$
+  select coalesce((
+      select jsonb_object_agg(h.ma_hs, jsonb_build_object('ma_hs', h.ma_hs, 'home', true, 'weekend', h.weekend,
+               'reason', 'Về nhà cuối tuần', 'confirmed_by', h.confirmed_by))
+      from home_visits h
+      join enrollments e on e.ma_hs = h.ma_hs and e.class_id = p_class
+      join school_years y on y.id = e.school_year_id and y.is_current
+      where public.home_covers(p_date, p_kind, p_slot) and h.weekend = public.weekend_of(p_date)), '{}'::jsonb)
+    || public.class_leaves_on(p_class, p_date)
+$$;
+
+-- ---------- 1 buổi điểm danh / 1 bữa ăn (như 004, "leaves" nay gồm cả về nhà) ----------
+create or replace function public.att_day(p_class uuid, p_date date, p_session text) returns jsonb
+language plpgsql stable set search_path = public as $$
+declare s attendance_sessions;
+begin
+  if not public.can('diem_danh', p_class) then raise exception 'Bạn không có quyền xem điểm danh lớp này.'; end if;
+  select * into s from attendance_sessions where class_id = p_class and date = p_date and session = p_session;
+  return jsonb_build_object(
+    'students', public.class_roster(p_class),
+    'session',  case when s.id is null then null else to_jsonb(s) end,
+    'records',  coalesce((select jsonb_object_agg(r.ma_hs, jsonb_build_object(
+                  'ma_hs', r.ma_hs, 'status', r.status, 'scanned_at', r.scanned_at, 'method', r.method, 'recorded_by', r.recorded_by))
+                from attendance_records r where r.session_id = s.id), '{}'::jsonb),
+    'leaves',   public.class_away_on(p_class, p_date, 'diem_danh', p_session),
+    'off',      public.class_off_on(p_class, p_date, p_session));
+end $$;
+
+create or replace function public.meal_day(p_class uuid, p_date date, p_meal text) returns jsonb
+language plpgsql stable set search_path = public as $$
+declare m meal_sessions;
+begin
+  if not public.can('gio_an', p_class) then raise exception 'Bạn không có quyền xem giờ ăn lớp này.'; end if;
+  select * into m from meal_sessions where class_id = p_class and date = p_date and meal = p_meal;
+  return jsonb_build_object(
+    'students', public.class_roster(p_class),
+    'session',  case when m.id is null then null else to_jsonb(m) end,
+    'logs',     coalesce((select jsonb_object_agg(l.ma_hs, jsonb_build_object(
+                  'ma_hs', l.ma_hs, 'in_at', l.in_at, 'out_at', l.out_at, 'skipped', l.skipped, 'recorded_by', l.recorded_by))
+                from meal_logs l where l.meal_session_id = m.id), '{}'::jsonb),
+    'leaves',   public.class_away_on(p_class, p_date, 'gio_an', p_meal),
+    'off',      public.class_off_on(p_class, p_date, null));
+end $$;
+
+-- ---------- tổng hợp toàn trường 1 ngày (như 002, có phép gồm cả về nhà) ----------
+create or replace function public.school_attendance(p_date date)
+returns table (class_id uuid, session text, status text, skip_reason text, submitted_at timestamptz, off_reason text,
+               total int, present int, excused int, unexcused int, pending int)
+language sql stable set search_path = public as $$
+  with cls as (select c.id from classes c join school_years y on y.id = c.school_year_id and y.is_current),
+  ses as (select x ->> 'code' as code from settings, jsonb_array_elements(value) x where key = 'attendance_sessions'),
+  stu as (select e.class_id, e.ma_hs from enrollments e join students s on s.ma_hs = e.ma_hs and s.status = 'dang_hoc'),
+  grid as (select cls.id as class_id, ses.code as session from cls cross join ses),
+  per as (
+    select g.class_id, g.session, a.status, a.skip_reason, a.submitted_at, st.ma_hs, r.status as rs,
+           (exists (select 1 from leave_requests l where l.ma_hs = st.ma_hs and l.status = 'approved'
+                    and p_date between l.from_date and l.to_date)
+            or public.is_home(st.ma_hs, p_date, 'diem_danh', g.session)) as on_leave
+    from grid g
+    left join attendance_sessions a on a.class_id = g.class_id and a.date = p_date and a.session = g.session
+    left join stu st on st.class_id = g.class_id
+    left join attendance_records r on r.session_id = a.id and r.ma_hs = st.ma_hs)
+  select p.class_id, p.session, coalesce(p.status, 'dang_lam'), p.skip_reason, p.submitted_at,
+         (select o.reason from calendar_off o where o.date = p_date and (o.session is null or o.session = p.session)
+            and (o.class_id is null or o.class_id = p.class_id) limit 1),
+         count(p.ma_hs)::int,
+         count(*) filter (where p.rs = 'present')::int,
+         count(*) filter (where p.ma_hs is not null and p.rs is distinct from 'present' and (p.rs = 'excused' or p.on_leave))::int,
+         count(*) filter (where p.rs = 'unexcused' and not p.on_leave)::int,
+         count(*) filter (where p.ma_hs is not null and p.rs is null and not p.on_leave)::int
+  from per p
+  group by p.class_id, p.session, p.status, p.skip_reason, p.submitted_at
+$$;
+
+create or replace function public.school_meals(p_date date)
+returns table (class_id uuid, meal text, started boolean, closed boolean, off_reason text,
+               total int, inside int, done int, skip int, pending int)
+language sql stable set search_path = public as $$
+  with cls as (select c.id from classes c join school_years y on y.id = c.school_year_id and y.is_current),
+  mls as (select x ->> 'code' as code from settings, jsonb_array_elements(value) x where key = 'meals'),
+  stu as (select e.class_id, e.ma_hs from enrollments e join students s on s.ma_hs = e.ma_hs and s.status = 'dang_hoc'),
+  grid as (select cls.id as class_id, mls.code as meal from cls cross join mls),
+  per as (
+    select g.class_id, g.meal, m.id as ms, coalesce(m.closed, false) as closed, st.ma_hs, l.in_at, l.out_at, coalesce(l.skipped, false) as skipped,
+           (exists (select 1 from leave_requests lr where lr.ma_hs = st.ma_hs and lr.status = 'approved'
+                    and p_date between lr.from_date and lr.to_date)
+            or public.is_home(st.ma_hs, p_date, 'gio_an', g.meal)) as on_leave
+    from grid g
+    left join meal_sessions m on m.class_id = g.class_id and m.date = p_date and m.meal = g.meal
+    left join stu st on st.class_id = g.class_id
+    left join meal_logs l on l.meal_session_id = m.id and l.ma_hs = st.ma_hs)
+  select p.class_id, p.meal, bool_or(p.ms is not null), bool_or(p.closed),
+         (select o.reason from calendar_off o where o.date = p_date and o.session is null
+            and (o.class_id is null or o.class_id = p.class_id) limit 1),
+         count(p.ma_hs)::int,
+         count(*) filter (where p.in_at is not null and p.out_at is null)::int,
+         count(*) filter (where p.out_at is not null)::int,
+         count(*) filter (where p.ma_hs is not null and p.in_at is null and (p.on_leave or p.skipped))::int,
+         count(*) filter (where p.ma_hs is not null and p.in_at is null and not p.on_leave and not p.skipped)::int
+  from per p
+  group by p.class_id, p.meal
+$$;
+
+-- ---------- báo cáo (như 007, có phép gồm cả về nhà) ----------
+create or replace function public.report_att_rows(p_from date, p_to date)
+returns table (date date, session text, class_id uuid, ma_hs text, status text, leave_no bigint, leave_reason text)
+language sql stable set search_path = public as $$
+  with ses as (
+    select s.id, s.date, s.session, s.class_id
+    from attendance_sessions s
+    where s.date between p_from and p_to and s.status <> 'khong_diem_danh'
+      and not exists (select 1 from calendar_off o
+                      where o.date = s.date and (o.session is null or o.session = s.session)
+                        and (o.class_id is null or o.class_id = s.class_id))),
+  pop as (
+    select ses.id as sid, e.ma_hs
+    from ses
+    join enrollments e on e.class_id = ses.class_id
+    join school_years y on y.id = e.school_year_id and y.is_current
+    join students st on st.ma_hs = e.ma_hs and st.status = 'dang_hoc'
+    union
+    select r.session_id, r.ma_hs from attendance_records r join ses on ses.id = r.session_id),
+  x as (
+    select ses.date, ses.session, ses.class_id, p.ma_hs, r.status as rs, lv.no, lv.reason,
+           r.status is distinct from 'present' and public.is_home(p.ma_hs, ses.date, 'diem_danh', ses.session) as home
+    from pop p
+    join ses on ses.id = p.sid
+    left join attendance_records r on r.session_id = p.sid and r.ma_hs = p.ma_hs
+    left join lateral (
+      select l.no, l.reason from leave_requests l
+      where l.ma_hs = p.ma_hs and l.status = 'approved' and ses.date between l.from_date and l.to_date
+      order by l.from_date limit 1) lv on r.status is distinct from 'present')
+  select x.date, x.session, x.class_id, x.ma_hs,
+         case when x.rs = 'present' then 'present'
+              when x.no is not null or x.home or x.rs = 'excused' then 'excused'
+              when x.rs = 'unexcused' then 'unexcused'
+              else 'pending' end,
+         x.no, coalesce(x.reason, case when x.home then 'Về nhà cuối tuần' end)
+  from x
+$$;
+
+create or replace function public.report_meals(p_from date, p_to date)
+returns table (date date, meal text, class_id uuid, class_name text, grade int,
+               total int, ate int, skipped int, absent int, closed boolean)
+language sql stable set search_path = public as $$
+  with ms as (
+    select m.* from meal_sessions m
+    where m.date between p_from and p_to
+      and not exists (select 1 from calendar_off o
+                      where o.date = m.date and o.session is null and (o.class_id is null or o.class_id = m.class_id))),
+  pop as (
+    select ms.id as mid, e.ma_hs
+    from ms
+    join enrollments e on e.class_id = ms.class_id
+    join school_years y on y.id = e.school_year_id and y.is_current
+    join students st on st.ma_hs = e.ma_hs and st.status = 'dang_hoc'
+    union
+    select l.meal_session_id, l.ma_hs from meal_logs l join ms on ms.id = l.meal_session_id),
+  per as (
+    select p.mid, p.ma_hs, g.in_at, coalesce(g.skipped, false) as skipped,
+           exists (select 1 from leave_requests lr join ms m2 on m2.id = p.mid
+                   where lr.ma_hs = p.ma_hs and lr.status = 'approved'
+                     and m2.date between lr.from_date and lr.to_date)
+           or exists (select 1 from ms m3 where m3.id = p.mid and public.is_home(p.ma_hs, m3.date, 'gio_an', m3.meal)) as on_leave
+    from pop p
+    left join meal_logs g on g.meal_session_id = p.mid and g.ma_hs = p.ma_hs)
+  select ms.date, ms.meal, ms.class_id, c.name, c.grade,
+         count(per.ma_hs)::int,
+         count(*) filter (where per.in_at is not null)::int,
+         count(*) filter (where per.ma_hs is not null and per.in_at is null and (per.skipped or per.on_leave))::int,
+         count(*) filter (where per.ma_hs is not null and per.in_at is null and not per.skipped and not per.on_leave)::int,
+         ms.closed
+  from ms
+  join classes c on c.id = ms.class_id
+  left join per on per.mid = ms.id
+  group by ms.id, ms.date, ms.meal, ms.class_id, c.name, c.grade, ms.closed
+$$;
+
+grant execute on function public.slot_ord(text, text), public.home_covers(date, text, text), public.is_home(text, date, text, text),
+  public.class_away_on(uuid, date, text, text) to authenticated, service_role;
+
+
+-- =====================================================================
+-- 012_gate.sql — BẢO VỆ quét thẻ học sinh RA / VÀO CỔNG
+--
+-- Bảo vệ: staff.staff_type = 'bao_ve'. KHÔNG có phân công lớp nào (database chặn), chỉ làm được
+-- 1 việc qua hàm gate_scan: quét lần 1 = học sinh ra cổng, quét lần 2 = học sinh đã trở lại trường.
+--   * Học sinh có trong danh sách về nhà cuối tuần này (T6–CN) hoặc có phiếu phép hôm nay → ra luôn.
+--   * Không có trong danh sách → báo cho bảo vệ; bảo vệ ghi lý do để cho ra, hoặc không cho ra (không ghi gì).
+-- Học sinh đã quét trở lại thì từ buổi / bữa sau giờ trở lại KHÔNG còn tính "về nhà" (có phép, cắt cơm):
+-- em là học sinh bình thường. Giờ bắt đầu các buổi / bữa: settings.slot_start (mặc định bên dưới).
+-- =====================================================================
+
+alter table public.staff drop constraint staff_staff_type_check;
+alter table public.staff add constraint staff_staff_type_check
+  check (staff_type in ('giao_vien', 'can_bo_quan_ly', 'lop_truong', 'bao_ve'));
+alter table public.staff add constraint staff_guard_check check (staff_type <> 'bao_ve' or role = 'teacher');
+
+insert into public.settings (key, value) values ('slot_start',
+  '{"diem_danh":{"sang":"06:00","chieu":"13:00","toi":"18:00"},"gio_an":{"sang":"06:00","trua":"10:30","toi":"16:30"}}')
+on conflict (key) do nothing;
+
+create or replace function public.is_guard() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from staff where user_id = auth.uid() and active and staff_type = 'bao_ve')
+$$;
+
+-- bảo vệ không nhận phân công lớp / lĩnh vực nào
+create or replace function public.trg_guard_assignment() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if exists (select 1 from staff where id = new.staff_id and staff_type = 'bao_ve') then
+    raise exception 'Bảo vệ chỉ quét thẻ ra vào cổng, không nhận phân công lớp.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists guard_assignment on public.assignments;
+create trigger guard_assignment before insert or update on public.assignments
+  for each row execute function public.trg_guard_assignment();
+
+-- ---------- lượt ra / vào cổng ----------
+create table if not exists public.gate_trips (
+  id         uuid primary key default gen_random_uuid(),
+  ma_hs      text not null references public.students(ma_hs) on update cascade,
+  class_id   uuid not null references public.classes(id),            -- lớp lúc ra cổng
+  out_at     timestamptz not null default now(),
+  out_by     uuid references public.staff(id) on delete set null,
+  basis      text check (basis in ('home', 'leave')),               -- null = ngoài danh sách, xem reason
+  reason     text,
+  in_at      timestamptz,
+  in_by      uuid references public.staff(id) on delete set null,
+  check (basis is not null or coalesce(reason, '') <> ''),
+  check (in_at is null or in_at >= out_at)
+);
+create unique index if not exists gate_trips_one_open on public.gate_trips (ma_hs) where in_at is null;
+create index if not exists gate_trips_student on public.gate_trips (ma_hs, out_at desc);
+create index if not exists gate_trips_out on public.gate_trips (out_at desc);
+create index if not exists gate_trips_in on public.gate_trips (in_at desc) where in_at is not null;
+
+grant select, insert, update, delete on public.gate_trips to authenticated;
+grant all on public.gate_trips to service_role;
+alter table public.gate_trips enable row level security;
+-- đọc: BGH, bảo vệ, người có phân công ở lớp. Ghi: chỉ qua hàm gate_scan / gate_undo (hoặc BGH sửa tay).
+drop policy if exists gate_read on public.gate_trips;
+create policy gate_read on public.gate_trips for select to authenticated
+  using ((select public.is_principal()) or (select public.is_guard()) or class_id in (select unnest(public.my_class_ids())));
+drop policy if exists gate_write on public.gate_trips;
+create policy gate_write on public.gate_trips for all to authenticated
+  using ((select public.is_principal())) with check ((select public.is_principal()));
+
+-- nhật ký: chỉ ghi khi huỷ / BGH sửa (lượt quét thường đã có người & giờ trên bản ghi)
+drop trigger if exists audit on public.gate_trips;
+create trigger audit after update or delete on public.gate_trips
+  for each row execute function public.trg_audit();
+
+-- ---------- thời điểm ----------
+-- 0h thứ sáu của cuối tuần W (giờ VN)
+create or replace function public.weekend_start(p_weekend date) returns timestamptz
+language sql immutable as $$ select ((p_weekend - 1)::timestamp at time zone 'Asia/Ho_Chi_Minh') $$;
+
+-- giờ bắt đầu 1 buổi / bữa
+create or replace function public.slot_start(p_date date, p_kind text, p_slot text) returns timestamptz
+language sql stable security definer set search_path = public as $$
+  select (p_date + coalesce(
+            (select (value -> p_kind ->> p_slot)::time from settings where key = 'slot_start'),
+            case p_slot when 'sang' then time '06:00' when 'trua' then time '10:30' when 'chieu' then time '13:00'
+                        else case p_kind when 'gio_an' then time '16:30' else time '18:00' end end)
+         )::timestamp at time zone 'Asia/Ho_Chi_Minh'
+$$;
+
+-- Về nhà ở buổi / bữa đó? = đã đăng ký về nhà, trong khung chiều T6 → CN,
+-- và CHƯA quét trở lại cổng trước giờ bắt đầu buổi / bữa đó.
+create or replace function public.is_home(p_ma text, p_date date, p_kind text, p_slot text) returns boolean
+language sql stable set search_path = public as $$
+  select public.home_covers(p_date, p_kind, p_slot)
+     and exists (select 1 from home_visits h where h.weekend = public.weekend_of(p_date) and h.ma_hs = p_ma)
+     and not coalesce((
+       select t.in_at is not null and t.in_at < public.slot_start(p_date, p_kind, p_slot)
+       from gate_trips t
+       where t.ma_hs = p_ma
+         and t.out_at >= public.weekend_start(public.weekend_of(p_date))
+         and t.out_at < public.slot_start(p_date, p_kind, p_slot)
+       order by t.out_at desc limit 1), false)
+$$;
+
+-- như 011, nhưng dùng is_home (tính cả lúc học sinh đã trở lại)
+create or replace function public.class_away_on(p_class uuid, p_date date, p_kind text, p_slot text) returns jsonb
+language sql stable set search_path = public as $$
+  select coalesce((
+      select jsonb_object_agg(h.ma_hs, jsonb_build_object('ma_hs', h.ma_hs, 'home', true, 'weekend', h.weekend,
+               'reason', 'Về nhà cuối tuần', 'confirmed_by', h.confirmed_by))
+      from home_visits h
+      join enrollments e on e.ma_hs = h.ma_hs and e.class_id = p_class
+      join school_years y on y.id = e.school_year_id and y.is_current
+      where h.weekend = public.weekend_of(p_date) and public.is_home(h.ma_hs, p_date, p_kind, p_slot)), '{}'::jsonb)
+    || public.class_leaves_on(p_class, p_date)
+$$;
+
+-- học sinh của lớp đang ở ngoài cổng: { ma_hs: {out_at, basis, reason} } (điểm danh hiện "đã ra cổng")
+create or replace function public.class_gate_out(p_class uuid) returns jsonb
+language sql stable set search_path = public as $$
+  select coalesce(jsonb_object_agg(t.ma_hs, jsonb_build_object('out_at', t.out_at, 'basis', t.basis, 'reason', t.reason)), '{}'::jsonb)
+  from gate_trips t
+  join enrollments e on e.ma_hs = t.ma_hs and e.class_id = p_class
+  join school_years y on y.id = e.school_year_id and y.is_current
+  where t.in_at is null
+$$;
+
+create or replace function public.att_day(p_class uuid, p_date date, p_session text) returns jsonb
+language plpgsql stable set search_path = public as $$
+declare s attendance_sessions;
+begin
+  if not public.can('diem_danh', p_class) then raise exception 'Bạn không có quyền xem điểm danh lớp này.'; end if;
+  select * into s from attendance_sessions where class_id = p_class and date = p_date and session = p_session;
+  return jsonb_build_object(
+    'students', public.class_roster(p_class),
+    'session',  case when s.id is null then null else to_jsonb(s) end,
+    'records',  coalesce((select jsonb_object_agg(r.ma_hs, jsonb_build_object(
+                  'ma_hs', r.ma_hs, 'status', r.status, 'scanned_at', r.scanned_at, 'method', r.method, 'recorded_by', r.recorded_by))
+                from attendance_records r where r.session_id = s.id), '{}'::jsonb),
+    'leaves',   public.class_away_on(p_class, p_date, 'diem_danh', p_session),
+    'gate',     case when p_date = public.today_vn() then public.class_gate_out(p_class) else '{}'::jsonb end,
+    'off',      public.class_off_on(p_class, p_date, p_session));
+end $$;
+
+-- ---------- quét cổng ----------
+create or replace function public.gate_student(p_ma text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('ma_hs', s.ma_hs, 'full_name', s.full_name, 'card_version', s.card_version,
+                            'status', s.status, 'class_id', c.id, 'class_name', c.name)
+  from students s
+  join enrollments e on e.ma_hs = s.ma_hs
+  join school_years y on y.id = e.school_year_id and y.is_current
+  join classes c on c.id = e.class_id
+  where s.ma_hs = p_ma
+$$;
+
+/*
+ * Quét 1 thẻ ở cổng. p_version: phiên bản trên thẻ QR (null = nhập tay mã HS).
+ * p_reason: lý do khi học sinh không có trong danh sách. p_force: bỏ qua cảnh báo "vừa quét".
+ * Trả về:
+ *   {dir:'out', student, basis, reason, at}   ra cổng
+ *   {dir:'in',  student, out_at, at}          trở lại trường
+ *   {warn:'not_listed', student}              không có trong danh sách → cần lý do
+ *   {warn:'recent', student, out_at}          vừa ra cổng chưa tới 2 phút → hỏi lại cho chắc
+ *   {warn:'old_card', student}                thẻ cũ đã khoá
+ */
+create or replace function public.gate_scan(p_ma text, p_version int default null, p_reason text default null, p_force boolean default false)
+returns jsonb language plpgsql volatile security definer set search_path = public as $$
+declare
+  me uuid := public.my_staff_id();
+  st jsonb := public.gate_student(trim(p_ma));
+  t gate_trips;
+  today date := public.today_vn();
+  b text;
+begin
+  if not (public.is_guard() or public.is_principal()) then raise exception 'Chỉ bảo vệ / Ban giám hiệu được quét thẻ ở cổng.'; end if;
+  if st is null then raise exception 'Không tìm thấy học sinh có mã %.', trim(p_ma); end if;
+  if st ->> 'status' <> 'dang_hoc' then raise exception '% không còn học ở trường.', st ->> 'full_name'; end if;
+  if p_version is not null and p_version <> (st ->> 'card_version')::int then
+    return jsonb_build_object('warn', 'old_card', 'student', st);
+  end if;
+
+  select * into t from gate_trips where ma_hs = st ->> 'ma_hs' and in_at is null;
+  if t.id is not null then                                   -- đang ở ngoài → trở lại
+    if not p_force and t.out_at > now() - interval '2 minutes' then
+      return jsonb_build_object('warn', 'recent', 'student', st, 'out_at', t.out_at);
+    end if;
+    update gate_trips set in_at = now(), in_by = me where id = t.id returning * into t;
+    return jsonb_build_object('dir', 'in', 'student', st, 'out_at', t.out_at, 'at', t.in_at, 'id', t.id);
+  end if;
+
+  b := case
+    when extract(isodow from today) >= 5
+         and exists (select 1 from home_visits h where h.ma_hs = st ->> 'ma_hs' and h.weekend = public.weekend_of(today)) then 'home'
+    when exists (select 1 from leave_requests l where l.ma_hs = st ->> 'ma_hs' and l.status = 'approved'
+                 and today between l.from_date and l.to_date) then 'leave'
+  end;
+  if b is null and coalesce(trim(p_reason), '') = '' then
+    return jsonb_build_object('warn', 'not_listed', 'student', st);
+  end if;
+  insert into gate_trips (ma_hs, class_id, out_by, basis, reason)
+    values (st ->> 'ma_hs', (st ->> 'class_id')::uuid, me, b, nullif(trim(p_reason), ''))
+    returning * into t;
+  return jsonb_build_object('dir', 'out', 'student', st, 'basis', b, 'reason', t.reason, 'at', t.out_at, 'id', t.id);
+end $$;
+
+-- Huỷ thao tác quét nhầm: bảo vệ huỷ được lượt do chính mình quét trong 10 phút; BGH huỷ mọi lượt.
+-- Lượt đã trở lại → huỷ phần "trở lại"; lượt đang ở ngoài → xoá lượt ra.
+create or replace function public.gate_undo(p_id uuid) returns void
+language plpgsql volatile security definer set search_path = public as $$
+declare t gate_trips; me uuid := public.my_staff_id(); bgh boolean := public.is_principal();
+begin
+  if not (public.is_guard() or bgh) then raise exception 'Bạn không có quyền.'; end if;
+  select * into t from gate_trips where id = p_id;
+  if t.id is null then raise exception 'Không tìm thấy lượt ra cổng này.'; end if;
+  if t.in_at is not null then
+    if not bgh and (t.in_by is distinct from me or t.in_at < now() - interval '10 minutes') then
+      raise exception 'Chỉ huỷ được lượt do chính bạn quét trong 10 phút. Liên hệ Ban giám hiệu.';
+    end if;
+    if exists (select 1 from gate_trips x where x.ma_hs = t.ma_hs and x.in_at is null) then
+      raise exception 'Học sinh này đang có lượt ra cổng khác.';
+    end if;
+    update gate_trips set in_at = null, in_by = null where id = t.id;
+  else
+    if not bgh and (t.out_by is distinct from me or t.out_at < now() - interval '10 minutes') then
+      raise exception 'Chỉ huỷ được lượt do chính bạn quét trong 10 phút. Liên hệ Ban giám hiệu.';
+    end if;
+    delete from gate_trips where id = t.id;
+  end if;
+end $$;
+
+/*
+ * Bảng theo dõi ở cổng (bảo vệ, BGH):
+ *   out     — học sinh đang ở ngoài trường (mọi ngày)
+ *   back    — đã trở lại kể từ đầu kỳ (T6 nếu hôm nay là T6–CN, còn lại từ 0h hôm nay)
+ *   waiting — đăng ký về nhà cuối tuần này nhưng chưa ra cổng
+ */
+create or replace function public.gate_board() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare
+  today date := public.today_vn();
+  w date := public.weekend_of(today);
+  since timestamptz := least(today::timestamp at time zone 'Asia/Ho_Chi_Minh', public.weekend_start(w));
+begin
+  if not (public.is_guard() or public.is_principal()) then raise exception 'Bạn không có quyền.'; end if;
+  return jsonb_build_object(
+    'weekend', w,
+    'out', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'ma_hs', t.ma_hs, 'full_name', s.full_name, 'class_name', c.name,
+              'out_at', t.out_at, 'out_by', t.out_by, 'basis', t.basis, 'reason', t.reason) order by t.out_at desc)
+            from gate_trips t join students s on s.ma_hs = t.ma_hs join classes c on c.id = t.class_id
+            where t.in_at is null), '[]'::jsonb),
+    'back', coalesce((select jsonb_agg(jsonb_build_object('id', t.id, 'ma_hs', t.ma_hs, 'full_name', s.full_name, 'class_name', c.name,
+              'out_at', t.out_at, 'in_at', t.in_at, 'in_by', t.in_by, 'basis', t.basis, 'reason', t.reason) order by t.in_at desc)
+            from gate_trips t join students s on s.ma_hs = t.ma_hs join classes c on c.id = t.class_id
+            where t.in_at >= since), '[]'::jsonb),
+    'waiting', coalesce((select jsonb_agg(jsonb_build_object('ma_hs', h.ma_hs, 'full_name', s.full_name, 'class_name', c.name)
+              order by c.grade, c.name, s.full_name)
+            from home_visits h
+            join students s on s.ma_hs = h.ma_hs
+            join enrollments e on e.ma_hs = h.ma_hs join school_years y on y.id = e.school_year_id and y.is_current
+            join classes c on c.id = e.class_id
+            where h.weekend = w
+              and not exists (select 1 from gate_trips t where t.ma_hs = h.ma_hs and t.out_at >= public.weekend_start(w))), '[]'::jsonb));
+end $$;
+
+grant execute on function public.is_guard(), public.weekend_start(date), public.slot_start(date, text, text),
+  public.class_gate_out(uuid), public.gate_student(text), public.gate_scan(text, int, text, boolean),
+  public.gate_undo(uuid), public.gate_board() to authenticated, service_role;
+revoke execute on function public.gate_student(text) from public, anon, authenticated;   -- chỉ dùng bên trong gate_scan
+
+
+-- =====================================================================
 -- seed.sql — Dữ liệu ban đầu. Sau khi nạp, Hiệu trưởng sửa trên web.
 -- Chạy lại nhiều lần không bị trùng (on conflict do nothing).
 -- =====================================================================
@@ -1345,7 +1981,8 @@ insert into public.areas (code, name, sort_order) values
   ('phieu_phep', 'Phiếu phép', 2),
   ('the_qr',     'Thẻ QR',     3),
   ('gio_an',     'Giờ ăn',     4),
-  ('vi_pham',    'Vi phạm',    5)
+  ('vi_pham',    'Vi phạm',    5),
+  ('ve_nha',     'Về nhà cuối tuần', 6)
 on conflict (code) do nothing;
 
 insert into public.settings (key, value) values

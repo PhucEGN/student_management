@@ -152,7 +152,7 @@ try {
   r = await gv.post('assignments', { staff_id: '00000000-0000-0000-0000-000000000000', class_id: classes['6A1'], area_code: 'diem_danh', level: 'edit' });
   ok(!r.ok, 'GVCN không tự cấp quyền', r.status);
   r = await gv.get('assignments?select=area_code,level');
-  ok(r.data?.length === 5, 'GVCN có 5 quyền ở lớp mình (3 sửa + 2 xem)', r.data);
+  ok(r.data?.length === 6, 'GVCN có 6 quyền ở lớp mình (3 sửa + 3 xem)', r.data);
   r = await gv.get('audit_log?select=id&limit=1');
   ok(r.ok && r.data.length === 0, 'GVCN không đọc nhật ký', r.data);
   r = await ht.get('audit_log?select=id&limit=1');

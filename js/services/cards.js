@@ -4,7 +4,7 @@ import { session, guard, guardPrincipal } from '../core/session.js';
 import { byName } from '../core/utils.js';
 import { CONFIG } from '../config.js';
 
-const QR_RE = new RegExp('^' + CONFIG.qrPrefix + '\\|([^|]+)\\|v(\\d+)$');
+export const QR_RE = new RegExp('^' + CONFIG.qrPrefix + '\\|([^|]+)\\|v(\\d+)$');
 
 export const qrPayload = s => CONFIG.qrPrefix + '|' + s.ma_hs + '|v' + s.card_version;
 

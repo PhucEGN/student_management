@@ -27,7 +27,8 @@ function groupedLinks(nav, current, size) {
 const TABS = 4; // điện thoại: số trang hiện thẳng trên thanh tab, còn lại vào nút "Thêm"
 
 function tabbar(nav, current) {
-  if (nav.length <= 6) return  // giáo viên (tối đa 6 trang): hiện đủ, không cần "Thêm" '<nav class="tabbar" aria-label="Điều hướng">' + links(nav, current, 22) + '</nav>';
+  // ít trang (đa số giáo viên): hiện đủ, không cần "Thêm"
+  if (nav.length <= 5) return '<nav class="tabbar" aria-label="Điều hướng">' + links(nav, current, 22) + '</nav>';
   const main = nav.slice(0, TABS), inMore = !main.some(n => n.id === current);
   return '<nav class="tabbar" aria-label="Điều hướng">' + links(main, current, 22) +
       '<button type="button" class="' + (inMore ? 'on' : '') + '" data-act="more" aria-expanded="false" aria-controls="more-sheet">' + ic('more', 22) + '<span>Thêm</span></button>' +

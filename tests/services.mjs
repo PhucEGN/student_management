@@ -198,14 +198,17 @@ try {
   ok(all.length >= 47 && all.some(s => s.role === 'principal'), 'Danh sách cán bộ', all.length);
   const gvRow = all.find(s => s.id === session.classes.find(x => x.id === classId).homeroom_staff_id);
   const asg = await staff.listAssignments(gvRow.id);
-  ok(asg.length === 5, 'Phân công của GVCN 5A1', asg.length);
+  ok(asg.length === 6, 'Phân công của GVCN 5A1 (3 sửa + 3 xem)', asg.length);
   await staff.setAssignment(gvRow.id, other, 'vi_pham', 'view');
-  ok((await staff.listAssignments(gvRow.id)).length === 6, 'Cấp thêm quyền xem vi phạm lớp 5A4');
+  ok((await staff.listAssignments(gvRow.id)).length === asg.length + 1, 'Cấp thêm quyền xem vi phạm lớp 5A4');
   await staff.setAssignment(gvRow.id, other, 'vi_pham', 'edit');
   ok((await staff.listAssignments(gvRow.id)).find(x => x.class_id === other)?.level === 'edit', 'Nâng lên quyền sửa');
   await staff.setAssignment(gvRow.id, other, 'vi_pham', '');
-  ok((await staff.listAssignments(gvRow.id)).length === 5, 'Bỏ phân công');
-  await t.rejects(() => staff.resetPassword(gvRow.id), /admin-users|Edge Function|tài khoản/i, 'Chưa cài Edge Function: báo lỗi dễ hiểu');
+  ok((await staff.listAssignments(gvRow.id)).length === asg.length, 'Bỏ phân công');
+  // KHÔNG BAO GIỜ đặt lại mật khẩu tài khoản thật: Edge Function đã cài thì lệnh này đổi mật khẩu thật.
+  // Chỉ thử với người CHƯA có tài khoản: cài hay chưa cài đều phải báo lỗi dễ hiểu, không đổi gì.
+  const noAcc = all.find(s => !s.user_id);
+  if (noAcc) await t.rejects(() => staff.resetPassword(noAcc.id), /admin-users|Edge Function|tài khoản/i, 'Đặt lại mật khẩu người chưa có tài khoản: báo lỗi dễ hiểu');
   await t.rejects(() => staff.setActive(session.user.id, false), /tự khoá/, 'Không tự khoá tài khoản mình');
   await auth.logout();
 

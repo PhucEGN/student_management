@@ -51,6 +51,13 @@ export const uid = () => (globalThis.crypto && crypto.randomUUID)
   : 'id-' + Date.now().toString(36) + Math.random().toString(36).slice(2);
 
 export const noAccent = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D');
+/**
+ * Tên đăng nhập (cho người không dùng email, VD bảo vệ): bỏ dấu, viết thường, bỏ khoảng trắng.
+ * "Lê Văn Khôi" → "levankhoi". Tài khoản Supabase vẫn cần email nên ghép thêm đuôi CONFIG.loginDomain.
+ */
+export const loginName = s => noAccent(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+export const loginEmail = s => (String(s || '').includes('@') ? String(s).trim().toLowerCase() : loginName(s) + '@' + CONFIG.loginDomain);
+
 export const matches = (text, q) => noAccent(text).toLowerCase().includes(noAccent(q).toLowerCase().trim());
 
 /** Mật khẩu ngẫu nhiên dễ đọc (bỏ các ký tự dễ nhầm như 0/O, 1/l). */

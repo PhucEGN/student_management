@@ -14,6 +14,10 @@ import accounts from './accounts.js';
 import violationTypes from './violationTypes.js';
 import calendar from './calendar.js';
 import audit from './audit.js';
+import homeVisits from './homeVisits.js';
+import guardGate from '../guard/gate.js';
+
+const gate = { ...guardGate }; // dùng chung trang của bảo vệ (bản sao để gắn nhóm menu riêng)
 
 /*
  * Menu chia nhóm (tiêu đề nhỏ trên thanh bên). 4 trang đầu nằm trên thanh tab điện thoại, còn lại ở nút "Thêm".
@@ -21,7 +25,7 @@ import audit from './audit.js';
  */
 const GROUPS = [
   ['', [dashboard]],
-  ['Theo dõi', [leaves, violations, reports]],
+  ['Theo dõi', [leaves, violations, reports, homeVisits, gate]],
   ['Học sinh', [students, cards, monitors]],
   ['Quản trị', [assignments, accounts, violationTypes, calendar, audit]],
 ];

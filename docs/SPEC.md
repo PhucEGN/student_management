@@ -17,13 +17,14 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 | Vai trò | Chế độ | Ghi chú |
 |---|---|---|
 | Hiệu trưởng | Hiệu trưởng | Toàn quyền. Mọi chỉnh sửa quan trọng đều do Hiệu trưởng làm. |
-| GVCN | Giáo viên | Mặc định được giao: Điểm danh, Phiếu phép, Thẻ QR cho lớp mình chủ nhiệm |
-| Cán bộ quản lý | Giáo viên | Mặc định được giao: Giờ ăn, Vi phạm cho các lớp ghi trong file phân công |
+| GVCN | Giáo viên | Mặc định được giao: Điểm danh, Phiếu phép, Thẻ QR cho lớp mình chủ nhiệm (sửa); Giờ ăn, Vi phạm, Về nhà (xem) |
+| Cán bộ quản lý | Giáo viên | Mặc định được giao: Giờ ăn, Vi phạm, Về nhà cuối tuần cho các lớp ghi trong file phân công |
 | Phó hiệu trưởng | Phó hiệu trưởng | Quyền như Hiệu trưởng (cùng `role = 'principal'`). Web chỉ đổi tên chức danh khi cột `position` của cán bộ bắt đầu bằng "Phó hiệu trưởng". |
 | Lớp trưởng (học sinh) | Lớp trưởng | Chỉ điểm danh lớp mình (xem "Lớp trưởng" ở mục 4). Ban giám hiệu chọn và cấp ở trang **Lớp trưởng**. |
+| Bảo vệ | Bảo vệ | Chỉ quét thẻ ra vào cổng (toàn trường), không phân công lớp. Đăng nhập bằng TÊN ("Lê Văn Khôi" hoặc "levankhoi"), mật khẩu = số điện thoại; không bắt đổi mật khẩu. Tạo bằng `node scripts/tao_bao_ve.mjs "Họ tên|SĐT"`. |
 | Giáo viên bộ môn | không có | Không tạo tài khoản |
 
-**Phân công theo người × lớp × lĩnh vực.** Có 5 lĩnh vực: `diem_danh`, `phieu_phep`, `the_qr`, `gio_an`, `vi_pham`.
+**Phân công theo người × lớp × lĩnh vực.** Có 6 lĩnh vực: `diem_danh`, `phieu_phep`, `the_qr`, `gio_an`, `vi_pham`, `ve_nha` (Về nhà cuối tuần, thêm 2026-12-08).
 
 - Lần nhập dữ liệu đầu tiên tự tạo phân công mặc định như bảng trên.
 - Hiệu trưởng thêm hoặc bớt lĩnh vực, lớp cho từng người trên web.
@@ -64,7 +65,22 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 - **Không tính điểm thi đua.** Chỉ ghi nhận và báo cáo vi phạm theo lớp.
 - Danh mục lỗi ban đầu nằm trong `supabase/seed/violation_types.sql`. Sau khi nạp, Hiệu trưởng sửa trên web. Lỗi đã có lịch sử thì chỉ "ngừng dùng", không xoá.
 
-### 3.6 Tài khoản cá nhân
+### 3.6 Về nhà cuối tuần (Cán bộ quản lý)
+- Học sinh được về nhà vào cuối tuần. Học sinh liên hệ cán bộ quản lý; cán bộ tick tên để xác nhận em đó về nhà.
+- Đăng ký được **mọi ngày trong tuần**, cho cuối tuần này hoặc cuối tuần sau. Cuối tuần đã qua thì khoá (chỉ Ban giám hiệu sửa).
+- Không cần bấm gửi: tick xong là Ban giám hiệu thấy ngay. Có nút chọn / bỏ chọn cả lớp.
+- Cuối tuần được gọi theo ngày thứ bảy (T2–T7 → thứ bảy tuần đó; CN → thứ bảy hôm qua).
+- Học sinh về nhà từ **chiều thứ Sáu**: từ buổi chiều T6 (điểm danh) và bữa tối T6 (giờ ăn) đến hết Chủ nhật được tính **vắng có phép** và **tự động cắt cơm** (011_home_away.sql). Có mặt / đã vào ăn vẫn ghi bình thường. Buổi / bữa bắt đầu đổi được ở settings `home_visit_start`.
+
+### 3.7 Ra vào cổng (Bảo vệ, 012_gate.sql)
+- Quét thẻ QR (hoặc chụp ảnh / nhập mã HS): **lần 1 = ra cổng, lần 2 = trở lại trường**.
+- Có trong danh sách về nhà cuối tuần này (quét T6–CN) hoặc có phiếu phép hôm nay → ra luôn.
+- Không có trong danh sách → báo "chưa có trong danh sách được phép về"; bảo vệ chọn / ghi lý do để cho ra, hoặc "Không cho ra" (không ghi gì).
+- Đã quét trở lại → từ buổi / bữa bắt đầu sau giờ trở lại không còn tính về nhà (có phép, cắt cơm). Giờ bắt đầu buổi / bữa: settings `slot_start`.
+- Thẻ cũ bị khoá; quét lại trong 2 phút phải xác nhận; bảo vệ huỷ được lượt mình quét trong 10 phút (Ban giám hiệu huỷ mọi lượt).
+- Trang theo dõi: đang ở ngoài, đã trở lại, đăng ký về mà chưa ra cổng. GVCN thấy "đã ra cổng" khi điểm danh. Ban giám hiệu có trang Ra vào cổng; trang Về nhà + Excel có giờ ra / trở lại và danh sách ra cổng ngoài danh sách.
+
+### 3.8 Tài khoản cá nhân
 - Bắt đổi mật khẩu ở lần đăng nhập đầu tiên. Sau đó tự đổi được bất cứ lúc nào.
 
 ## 4. Chế độ Hiệu trưởng
@@ -77,6 +93,7 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 - **Quản lý học sinh**: thêm (nhập mã HS, chặn trùng), sửa, chuyển lớp, đánh dấu đã nghỉ (không xoá).
 - **Quản lý lớp, GVCN**.
 - **Phân công**: người × lớp × lĩnh vực.
+- **Về nhà cuối tuần**: số học sinh về nhà theo từng lớp, danh sách từng lớp, sửa được mọi cuối tuần. Xuất Excel: 1 lớp = chi tiết tên học sinh (về nhà + ở lại); 1 khối hoặc toàn trường = tên lớp kèm số lượng. Cũng có ở trang Báo cáo & Excel.
 - **Lớp trưởng**: mỗi lớp chọn 1 học sinh, cấp tài khoản và bật/tắt quyền điểm danh. Lớp trưởng:
   - chỉ có trang Điểm danh của lớp mình đang học: quét QR, đánh dấu vắng có phép / không lý do, gửi báo cáo, mở lại trong ngày;
   - không xem được giờ ăn, phiếu phép, vi phạm, thẻ QR; không báo / huỷ "không điểm danh" (việc của GVCN);

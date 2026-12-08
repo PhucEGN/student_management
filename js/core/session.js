@@ -28,12 +28,19 @@ export const AREAS = {
   the_qr:     'Thẻ QR',
   gio_an:     'Giờ ăn',
   vi_pham:    'Vi phạm',
+  ve_nha:     'Về nhà',
 };
 
 export const isPrincipal = () => session.user?.role === 'principal';
 
 /** Tài khoản lớp trưởng (học sinh): chỉ có trang Điểm danh của lớp mình. */
 export const isMonitor = () => session.user?.staff_type === 'lop_truong';
+
+/** Tài khoản bảo vệ: chỉ có trang quét thẻ ra vào cổng (toàn trường, không phân công lớp). */
+export const isGuard = () => session.user?.staff_type === 'bao_ve';
+
+/** Tên loại tài khoản để hiển thị. */
+export const STAFF_TYPE_NAME = { giao_vien: 'Giáo viên', can_bo_quan_ly: 'Cán bộ quản lý', lop_truong: 'Lớp trưởng (học sinh)', bao_ve: 'Bảo vệ' };
 
 /**
  * Chức danh của tài khoản Ban giám hiệu. Phó hiệu trưởng dùng chung role 'principal'
