@@ -9,7 +9,7 @@ export const CONFIG = {
   supabaseAnonKey: 'sb_publishable_YRD4T12ShTWJBw9C_WYjfg_MtWYEhhL', // khoá publishable, được phép công khai
 
   appName: 'Quản lý học sinh',
-  appSub: 'Trường nội trú',
+  appSub: 'Trường Văn hóa CAND III',
   timezone: 'Asia/Ho_Chi_Minh',
 
   /* Nội dung mã QR trên thẻ: <qrPrefix>|<mã HS>|v<phiên bản thẻ> */
