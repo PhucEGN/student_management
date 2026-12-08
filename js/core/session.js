@@ -32,6 +32,13 @@ export const AREAS = {
 
 export const isPrincipal = () => session.user?.role === 'principal';
 
+/**
+ * Chức danh của tài khoản Ban giám hiệu. Phó hiệu trưởng dùng chung role 'principal'
+ * (cùng mọi quyền), chỉ khác tên: nhận ra qua cột position.
+ */
+export const principalTitle = (s = session.user) =>
+  /^\s*phó\s+hiệu\s+trưởng/i.test(s?.position || '') ? 'Phó hiệu trưởng' : 'Hiệu trưởng';
+
 /** Có quyền lĩnh vực `area` ở lớp `classId` không? edit=true: cần quyền sửa. */
 export function can(area, classId, edit = false) {
   if (!session.user) return false;

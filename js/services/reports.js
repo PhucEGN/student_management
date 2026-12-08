@@ -4,7 +4,10 @@
  * Mỗi hàm trả về { filename, sheets } để đưa thẳng cho lib/excel.js.
  */
 import { sb, q, all } from '../data/backend.js';
-import { session, guardPrincipal, staffName, sessionName, mealName, AREAS } from '../core/session.js';
+import { session, guardPrincipal, principalTitle, staffName, sessionName, mealName, AREAS } from '../core/session.js';
+
+/** Thứ tự trong danh sách cán bộ: Hiệu trưởng, Phó hiệu trưởng, rồi những người khác. */
+const bghRank = s => s.role !== 'principal' ? 2 : principalTitle(s) === 'Hiệu trưởng' ? 0 : 1;
 import { dmy, ddmm, hm, dateOf, dowOf, SDOW, byClass, byName, daysBetween } from '../core/utils.js';
 import { STAFF_TYPE } from './staff.js';
 import { LEAVE_STATUS } from './leaves.js';
@@ -285,8 +288,8 @@ export async function staffReport() {
         name: 'Cán bộ',
         title: title('DANH SÁCH CÁN BỘ CÓ TÀI KHOẢN / PHÂN CÔNG'),
         head: ['STT', 'Họ tên', 'Loại', 'Chức vụ', 'Email đăng nhập', 'SĐT', 'Tài khoản', 'Trạng thái', 'Chủ nhiệm lớp', 'Các lớp được phân công'],
-        rows: staff.sort((a, b) => (a.role === 'principal' ? -1 : b.role === 'principal' ? 1 : byName(a, b))).map((s, i) => [
-          i + 1, s.full_name, s.role === 'principal' ? 'Hiệu trưởng' : STAFF_TYPE[s.staff_type] || s.staff_type, s.position || '', s.email, s.phone || '',
+        rows: staff.sort((a, b) => bghRank(a) - bghRank(b) || byName(a, b)).map((s, i) => [
+          i + 1, s.full_name, s.role === 'principal' ? principalTitle(s) : STAFF_TYPE[s.staff_type] || s.staff_type, s.position || '', s.email, s.phone || '',
           s.user_id ? 'Đã có' : 'Chưa có', s.active ? 'Hoạt động' : 'Đã khoá',
           classes.filter(c => c.homeroom_staff_id === s.id).map(c => c.name).join(', '),
           order([...new Set(asg.filter(a => a.staff_id === s.id).map(a => cname(a.class_id)))], names).join(', '),

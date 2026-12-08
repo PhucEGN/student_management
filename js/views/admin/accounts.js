@@ -1,6 +1,6 @@
 /* Tài khoản: tạo, đổi email, đặt lại mật khẩu, khoá/mở (Hiệu trưởng). */
 import { esc } from '../../core/utils.js';
-import { session } from '../../core/session.js';
+import { session, principalTitle } from '../../core/session.js';
 import * as staff from '../../services/staff.js';
 import { pageHead, options, chip } from '../../components/ui.js';
 
@@ -35,7 +35,7 @@ export default {
       : '';
     return pageHead('Chỉ người được phân công mới cần tài khoản', 'Tài khoản') + pw +
       '<section class="card"><div class="scroll"><table class="data"><thead><tr><th>Họ tên</th><th>Email</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>' +
-      list.map(s => '<tr><td><b>' + esc(s.full_name) + '</b>' + (s.role === 'principal' ? ' ' + chip('Hiệu trưởng', 'n') : '') + '</td>' +
+      list.map(s => '<tr><td><b>' + esc(s.full_name) + '</b>' + (s.role === 'principal' ? ' ' + chip(principalTitle(s), 'n') : '') + '</td>' +
         '<td>' + esc(s.email) + '</td><td>' + esc(staff.STAFF_TYPE[s.staff_type] || '') + '</td><td>' + statusOf(s) + '</td><td>' + actionsOf(s) + '</td></tr>').join('') +
       '</tbody></table></div></section>' +
       '<form class="card" id="addStaff"><h2>Thêm cán bộ / giáo viên</h2><div class="row">' +

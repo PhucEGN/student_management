@@ -11,7 +11,7 @@
  *     input  [data-input="x"]   → view.input.x(el, ctx, event)
  *   Lỗi ném ra từ các hàm trên được hiện thành thông báo.
  */
-import { session, isPrincipal, can } from './core/session.js';
+import { session, isPrincipal, principalTitle, can } from './core/session.js';
 import { state, ensureClass, setClassId, currentClass } from './core/state.js';
 import { toast } from './core/toast.js';
 import { esc } from './core/utils.js';
@@ -41,7 +41,7 @@ function navFor() {
 
 function roleLabel() {
   const u = session.user;
-  if (isPrincipal()) return 'Hiệu trưởng · toàn trường';
+  if (isPrincipal()) return principalTitle() + ' · toàn trường';
   const home = session.classes.filter(c => c.homeroom_staff_id === u.id).map(c => c.name);
   if (home.length) return 'GVCN ' + home.join(', ');
   return (u.staff_type === 'can_bo_quan_ly' ? 'Cán bộ quản lý · ' : 'Giáo viên · ') + session.classes.map(c => c.name).join(', ');
@@ -81,9 +81,9 @@ async function render() {
     const cls = currentClass();
 
     paint(my, view, renderShell({
-      modeLabel: admin ? 'Chế độ Hiệu trưởng' : 'Chế độ Giáo viên',
+      modeLabel: admin ? 'Chế độ ' + principalTitle() : 'Chế độ Giáo viên',
       nav, current: view.id, user: session.user, roleLabel: roleLabel(),
-      topTitle: admin ? 'Hiệu trưởng' : cls ? 'Lớp ' + cls.name : 'Giáo viên',
+      topTitle: admin ? principalTitle() : cls ? 'Lớp ' + cls.name : 'Giáo viên',
       classes: admin ? [] : session.classes, classId: state.classId,
       body,
     }));

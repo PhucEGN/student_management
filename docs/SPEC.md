@@ -19,7 +19,7 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 | Hiệu trưởng | Hiệu trưởng | Toàn quyền. Mọi chỉnh sửa quan trọng đều do Hiệu trưởng làm. |
 | GVCN | Giáo viên | Mặc định được giao: Điểm danh, Phiếu phép, Thẻ QR cho lớp mình chủ nhiệm |
 | Cán bộ quản lý | Giáo viên | Mặc định được giao: Giờ ăn, Vi phạm cho các lớp ghi trong file phân công |
-| Phó Hiệu trưởng | không có | Chưa cấp quyền |
+| Phó hiệu trưởng | Phó hiệu trưởng | Quyền như Hiệu trưởng (cùng `role = 'principal'`). Web chỉ đổi tên chức danh khi cột `position` của cán bộ bắt đầu bằng "Phó hiệu trưởng". |
 | Giáo viên bộ môn | không có | Không tạo tài khoản |
 
 **Phân công theo người × lớp × lĩnh vực.** Có 5 lĩnh vực: `diem_danh`, `phieu_phep`, `the_qr`, `gio_an`, `vi_pham`.
