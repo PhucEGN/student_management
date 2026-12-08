@@ -121,7 +121,7 @@ export default {
 
     const search = '<section class="card' + (viewOnly ? ' full' : '') + '"><label class="f">Tìm theo tên / lớp<input type="search" id="gate-filter" data-input="gate-filter" value="' + esc(filter) + '" placeholder="VD: 6A1 hoặc Nguyễn"></label>' +
       '<p class="tiny sub">Cuối tuần ' + esc(weekendLabel(b.weekend)) + '. ' +
-      (viewOnly ? 'Ban giám hiệu chỉ xem; được huỷ lượt bảo vệ quét nhầm.' : 'Học sinh có tên trong danh sách về nhà (T6–CN) hoặc có phiếu phép hôm nay được ra luôn. Bảo vệ huỷ được lượt do mình quét trong ' + UNDO_MIN + ' phút.') + '</p></section>';
+      (viewOnly ? 'Ban giám hiệu chỉ xem; được huỷ lượt bảo vệ quét nhầm.' : 'Học sinh có tên trong danh sách về nhà cuối tuần này (quét được mọi ngày) hoặc có phiếu phép hôm nay: quét là ghi ra cổng. Học sinh chỉ được tính về nhà từ lúc bảo vệ quét ra tới lúc quét trở lại. Bảo vệ huỷ được lượt do mình quét trong ' + UNDO_MIN + ' phút.') + '</p></section>';
 
     const undoBtn = (t, label) => '<button class="btn ghost sm none" data-act="gate-undo" data-id="' + esc(t.id) + '" aria-label="' + esc(label + t.full_name) + '">Huỷ</button>';
     const waitHtml = wait.map(t => li({ name: t.full_name, sub: 'Lớp ' + t.class_name + ' · Mã HS ' + t.ma_hs, right: chip('Chưa ra', 'm') })).join('');

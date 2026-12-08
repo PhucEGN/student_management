@@ -53,7 +53,7 @@ export default {
     return head + stats + note +
       '<section class="card"><div class="head-row"><h2>Danh sách lớp · ' + esc(hv.weekendLabel(sat)) + '</h2>' + chip(n + ' về nhà', n ? 'ok' : 'm') + '</div>' +
         '<div class="list">' + (rows || empty('Lớp chưa có học sinh.')) + '</div>' + bulk +
-        '<p class="tiny sub">Danh sách tự gửi về Ban giám hiệu, không cần bấm gửi. Học sinh về nhà được tính <b>có phép</b> khi điểm danh và tự động cắt cơm từ chiều thứ Sáu đến hết Chủ nhật.</p></section>';
+        '<p class="tiny sub">Danh sách tự gửi về Ban giám hiệu, không cần bấm gửi. Tick tên là <b>cho phép</b> về; học sinh chỉ được tính <b>về nhà</b> (vắng có phép, tự động cắt cơm) từ lúc bảo vệ quét thẻ ra cổng tới lúc quét trở lại (chậm nhất hết Chủ nhật).</p></section>';
   },
 
   unmount() { roster = { id: null, list: [] }; },

@@ -70,11 +70,11 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 - Đăng ký được **mọi ngày trong tuần**, cho cuối tuần này hoặc cuối tuần sau. Cuối tuần đã qua thì khoá (chỉ Ban giám hiệu sửa).
 - Không cần bấm gửi: tick xong là Ban giám hiệu thấy ngay. Có nút chọn / bỏ chọn cả lớp.
 - Cuối tuần được gọi theo ngày thứ bảy (T2–T7 → thứ bảy tuần đó; CN → thứ bảy hôm qua).
-- Học sinh về nhà từ **chiều thứ Sáu**: từ buổi chiều T6 (điểm danh) và bữa tối T6 (giờ ăn) đến hết Chủ nhật được tính **vắng có phép** và **tự động cắt cơm** (011_home_away.sql). Có mặt / đã vào ăn vẫn ghi bình thường. Buổi / bữa bắt đầu đổi được ở settings `home_visit_start`.
+- Tick tên = **được phép** về; chỉ tick thì **chưa** tính về nhà. Học sinh được tính **vắng có phép** và **tự động cắt cơm** chỉ khi **bảo vệ quét thẻ ra cổng** (014_home_by_gate.sql): điểm danh — từ buổi đang diễn ra lúc quét ra; giờ ăn — từ bữa bắt đầu sau lúc quét ra; tới trước buổi / bữa lúc quét trở lại, chậm nhất hết Chủ nhật. Có mặt / đã vào ăn vẫn ghi bình thường.
 
 ### 3.7 Ra vào cổng (Bảo vệ, 012_gate.sql)
 - Quét thẻ QR (hoặc chụp ảnh / nhập mã HS): **lần 1 = ra cổng, lần 2 = trở lại trường**.
-- Có trong danh sách về nhà cuối tuần này (quét T6–CN) hoặc có phiếu phép hôm nay → ra luôn.
+- Có trong danh sách về nhà cuối tuần này hoặc có phiếu phép hôm nay → quét là ghi ra cổng. Quét về nhà cuối tuần **luôn mở**: ngày nào trong tuần cũng quét được (014), lượt ghi kèm cuối tuần.
 - Không có trong danh sách → báo "chưa có trong danh sách được phép về"; bảo vệ chọn / ghi lý do để cho ra, hoặc "Không cho ra" (không ghi gì).
 - Đã quét trở lại → từ buổi / bữa bắt đầu sau giờ trở lại không còn tính về nhà (có phép, cắt cơm). Giờ bắt đầu buổi / bữa: settings `slot_start`.
 - Thẻ cũ bị khoá; quét lại trong 2 phút phải xác nhận; bảo vệ huỷ được lượt mình quét trong 10 phút (Ban giám hiệu huỷ mọi lượt).

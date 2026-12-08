@@ -83,26 +83,12 @@ export function byClassSummary(classes, rows) {
 /** Các khối có trong trường: [5, 6, 7, ...] */
 export const grades = () => [...new Set(session.classes.map(c => c.grade))].sort((a, b) => a - b);
 
-/* ---------- tính như có phép ở điểm danh / giờ ăn (giống hàm home_covers trong 011_home_away.sql) ---------- */
+/* ---------- tính như có phép ở điểm danh / giờ ăn (giống hàm is_home trong 014_home_by_gate.sql) ----------
+ * Chỉ tick tên thì CHƯA tính về nhà. Học sinh được tính về nhà từ buổi / bữa lúc bảo vệ quét ra cổng
+ * (lượt basis 'home') tới trước buổi / bữa lúc quét trở lại, chậm nhất hết Chủ nhật của cuối tuần đó. */
 export const HOME_REASON = 'Về nhà cuối tuần';
 
-/** Buổi / bữa `slot` ngày `date` có nằm trong thời gian về nhà (chiều T6 → hết CN) không. kind: 'diem_danh' | 'gio_an' */
-export function homeCovers(date, kind, slot) {
-  const d = dowOf(date);
-  if (d === 6 || d === 0) return true;
-  if (d !== 5) return false;
-  const list = (kind === 'diem_danh' ? session.settings.attendance_sessions : session.settings.meals) || [];
-  const start = session.settings.home_visit_start?.[kind] || (kind === 'diem_danh' ? 'chieu' : 'toi');
-  const i = list.findIndex(s => s.code === slot), j = list.findIndex(s => s.code === start);
-  return i >= 0 && j >= 0 && i >= j;
-}
-
-/** Các lượt về nhà của học sinh trong danh sách, cho mọi cuối tuần chạm tới `dates`: [{weekend, ma_hs}] */
-export async function homeRows(maList, dates) {
-  const weekends = [...new Set(dates.filter(d => [5, 6, 0].includes(dowOf(d))).map(d => weekendOf(d)))];
-  if (!maList.length || !weekends.length) return [];
-  return q(sb.from('home_visits').select('weekend,ma_hs').in('weekend', weekends).in('ma_hs', maList));
-}
+const slotList = kind => (kind === 'diem_danh' ? session.settings.attendance_sessions : session.settings.meals) || [];
 
 /** Giờ bắt đầu buổi / bữa (ISO), theo settings.slot_start — giống hàm slot_start trong 012_gate.sql. */
 const DEFAULT_START = { diem_danh: { sang: '06:00', chieu: '13:00', toi: '18:00' }, gio_an: { sang: '06:00', trua: '10:30', toi: '16:30' } };
@@ -111,19 +97,29 @@ export function slotStartIso(date, kind, slot) {
   return new Date(date + 'T' + hhmm + ':00+07:00').toISOString();
 }
 
-/** Đã quét trở lại cổng trước giờ bắt đầu buổi / bữa đó chưa (lượt ra gần nhất trong cuối tuần). */
-function returnedBefore(trips, ma, date, kind, slot) {
-  const start = slotStartIso(date, kind, slot), from = new Date(addDays(weekendOf(date), -1) + 'T00:00:00+07:00').toISOString();
-  const t = trips.filter(x => x.ma_hs === ma && x.out_at >= from && x.out_at < start).sort((a, b) => b.out_at.localeCompare(a.out_at))[0];
-  return !!(t?.in_at && t.in_at < start);
+/** Giờ kết thúc = giờ bắt đầu buổi / bữa kế tiếp trong ngày; buổi cuối: hết ngày (giống slot_end). */
+export function slotEndIso(date, kind, slot) {
+  const list = slotList(kind), i = list.findIndex(s => s.code === slot);
+  if (i >= 0 && i + 1 < list.length) return slotStartIso(date, kind, list[i + 1].code);
+  return new Date(addDays(date, 1) + 'T00:00:00+07:00').toISOString();
 }
 
-/** { ma_hs: {home:true, reason} } của ngày `date`, buổi / bữa `slot`. trips: lượt ra cổng (để bỏ em đã trở lại). */
-export function homeMapOn(rows, date, kind, slot, trips = []) {
-  if (!homeCovers(date, kind, slot)) return {};
-  const w = weekendOf(date), map = {};
-  for (const r of rows) {
-    if (r.weekend === w && !returnedBefore(trips, r.ma_hs, date, kind, slot)) map[r.ma_hs] = { ma_hs: r.ma_hs, home: true, reason: HOME_REASON };
+/** Lượt quét về nhà còn có thể chạm tới các ngày `dates` của các học sinh: [{ma_hs, weekend, out_at, in_at}] */
+export async function homeTrips(maList, dates) {
+  if (!maList.length || !dates.length) return [];
+  const sorted = [...dates].sort(), first = sorted[0], last = sorted[sorted.length - 1];
+  return q(sb.from('gate_trips').select('ma_hs,weekend,out_at,in_at').eq('basis', 'home').in('ma_hs', maList)
+    .gte('weekend', addDays(first, -1)).lt('out_at', new Date(addDays(last, 1) + 'T00:00:00+07:00').toISOString()));
+}
+
+/** { ma_hs: {home:true, reason} } của ngày `date`, buổi / bữa `slot`, theo các lượt quét về nhà. */
+export function homeMapOn(trips, date, kind, slot) {
+  // mốc giống home_cutoff: điểm danh — trước khi buổi kết thúc; giờ ăn — trước khi bữa bắt đầu
+  const start = slotStartIso(date, kind, slot), end = kind === 'gio_an' ? start : slotEndIso(date, kind, slot), map = {};
+  for (const t of trips) {
+    if (date <= addDays(t.weekend, 1) && t.out_at < end && (!t.in_at || t.in_at > start)) {
+      map[t.ma_hs] = { ma_hs: t.ma_hs, home: true, reason: HOME_REASON, out_at: t.out_at, in_at: t.in_at };
+    }
   }
   return map;
 }

@@ -68,6 +68,7 @@ export const svc = {
   get: p => http('GET', '/rest/v1/' + p, { key: SECRET }),
   del: p => http('DELETE', '/rest/v1/' + p, { key: SECRET, prefer: 'return=minimal' }),
   patch: (p, body) => http('PATCH', '/rest/v1/' + p, { key: SECRET, body, prefer: 'return=minimal' }),
+  post: (p, body) => http('POST', '/rest/v1/' + p, { key: SECRET, body, prefer: 'return=representation' }),
 };
 
 export const vnToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date());

@@ -28,18 +28,19 @@ export const board = () => rpc('gate_board');
 export const BASIS = { home: 'Về nhà cuối tuần', leave: 'Có phiếu phép' };
 export const basisText = t => BASIS[t.basis] || 'Ngoài danh sách: ' + (t.reason || '');
 
-/** 0h thứ sáu của cuối tuần `sat` (giờ VN) dạng ISO. */
-export const weekendStartIso = sat => new Date(addDays(sat, -1) + 'T00:00:00+07:00').toISOString();
+const dayStartIso = d => new Date(d + 'T00:00:00+07:00').toISOString();
+
 
 /**
- * Các lượt ra cổng trong cuối tuần `sat` (từ 0h T6 tới trước 0h T2), mới nhất trước.
+ * Các lượt ra cổng thuộc cuối tuần `sat` (cùng cách tính weekend_of: từ 0h thứ Hai tới hết Chủ nhật),
+ * cộng lượt về nhà ghi cuối tuần đó; mới nhất trước.
  * maList: chỉ các học sinh này (null = mọi học sinh mình được xem).
  */
 export async function weekendTrips(sat, maList = null) {
   if (maList && !maList.length) return [];
   return all(() => {
     let query = sb.from('gate_trips').select('id,ma_hs,class_id,out_at,out_by,in_at,in_by,basis,reason,students(full_name)')
-      .gte('out_at', weekendStartIso(sat)).lt('out_at', weekendStartIso(addDays(sat, 3)))
+      .or('weekend.eq.' + sat + ',and(out_at.gte."' + dayStartIso(addDays(sat, -5)) + '",out_at.lt."' + dayStartIso(addDays(sat, 2)) + '")')
       .order('out_at', { ascending: false }).order('id');
     if (maList) query = query.in('ma_hs', maList);
     return query;
@@ -53,8 +54,3 @@ export const tripText = t => !t ? '' : 'Ra cổng ' + short(t.out_at) + (t.in_at
 /** { ma_hs: lượt mới nhất } */
 export const latestBy = trips => { const m = {}; for (const t of trips) if (!m[t.ma_hs]) m[t.ma_hs] = t; return m; };
 
-/** Lượt ra cổng gần đây của các học sinh (để tính ai đã trở lại khi xem bảng điểm danh nhiều ngày). */
-export async function tripsSince(maList, fromIso) {
-  if (!maList.length) return [];
-  return q(sb.from('gate_trips').select('ma_hs,out_at,in_at').in('ma_hs', maList).gte('out_at', fromIso));
-}

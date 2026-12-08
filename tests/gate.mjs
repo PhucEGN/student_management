@@ -125,7 +125,7 @@ try {
   created.home = true;
   const fri = shiftDay(past, -1), sun = shiftDay(past, 1);
   const ins = await http('POST', '/rest/v1/gate_trips', { key: SECRET, prefer: 'return=representation',
-    body: { ma_hs: C.ma, class_id: cls.id, basis: 'home', out_at: fri + 'T14:00:00+07:00', in_at: past + 'T15:00:00+07:00' } });
+    body: { ma_hs: C.ma, class_id: cls.id, basis: 'home', weekend: past, out_at: fri + 'T14:00:00+07:00', in_at: past + 'T15:00:00+07:00' } });
   created.trips.push(ins.data[0].id);
   const away = async (fn, d, slot) => !!(await rpc(fn, { p_class: cls.id, p_date: d, [fn === 'att_day' ? 'p_session' : 'p_meal']: slot })).leaves[C.ma];
   ok(await away('att_day', fri, 'toi') && await away('att_day', past, 'sang') && await away('meal_day', past, 'trua'), 'Trước giờ trở lại (T7 15:00): vẫn có phép');
@@ -142,6 +142,20 @@ try {
   const all = await (await import('../js/services/reports.js')).homeVisitsReport({ weekend: past, scope: '' });
   ok(all.sheets[0].head.includes('Đã trở lại') && all.sheets.every(sh => sh.rows.every(x => x.length === sh.head.length)), 'Excel toàn trường: cột ra cổng / trở lại');
 
+  /* ---------- quét về nhà cuối tuần LUÔN MỞ (014): ngày thường cũng ghi "về nhà" ---------- */
+  const curW = hv.weekendOf(today);
+  const hadA = (await svc.get(`home_visits?select=id&weekend=eq.${curW}&ma_hs=eq.${A.ma}`)).data.length > 0;
+  if (!hadA) { await hv.setHome(cls.id, curW, A.ma, true); created.homeNow = true; }
+  await loginAs(g1.email);
+  ok((await gate.board()).waiting.some(x => x.ma_hs === A.ma), 'Đã tick, chưa quét: nằm trong "chờ ra cổng"');
+  s = await gate.scan(A.ma, A.v);
+  ok(s.dir === 'out' && s.basis === 'home' && s.weekend === curW, 'Có tên trong danh sách cuối tuần này: quét hôm nay (mọi ngày) ghi về nhà', s);
+  created.trips.push(s.id);
+  ok(!(await gate.board()).waiting.some(x => x.ma_hs === A.ma), 'Quét ra rồi: hết "chờ ra cổng"');
+  s = await gate.scan(A.ma, A.v, { force: true });
+  ok(s.dir === 'in', 'Quét lần 2: trở lại trường');
+  await loginAs(bgh.email);
+
   /* ---------- không giao phân công cho bảo vệ ---------- */
   r = await sb.from('assignments').insert({ staff_id: g1.id, class_id: cls.id, area_code: 'diem_danh', level: 'edit' });
   ok(!!r.error && /Bảo vệ/.test(r.error.message), 'Không giao được phân công lớp cho bảo vệ', r.error?.message);
@@ -150,6 +164,7 @@ try {
   await svc.del(`gate_trips?ma_hs=in.(${[A.ma, B.ma, C.ma]})&out_at=gte.${encodeURIComponent(started)}`);
   if (created.leave) await svc.del(`leave_requests?id=eq.${created.leave}`);
   if (created.home) await svc.del(`home_visits?weekend=eq.${past}&ma_hs=eq.${C.ma}`);
+  if (created.homeNow) await svc.del(`home_visits?weekend=eq.${hv.weekendOf(today)}&ma_hs=eq.${A.ma}`);
   await svc.del(`audit_log?table_name=in.(gate_trips,home_visits,leave_requests)&at=gte.${encodeURIComponent(started)}`);
   if (oldPw) await http('PUT', '/auth/v1/admin/users/' + g1.user_id, { key: SECRET, body: { password: oldPw } });
   else console.log('  ! Không tìm thấy mật khẩu cũ của', g1.full_name, '— chạy lại scripts/tao_bao_ve.mjs để đặt mật khẩu.');

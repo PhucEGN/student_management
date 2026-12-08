@@ -8,8 +8,7 @@ import { session, isPrincipal, guard, guardDay, guardPrincipal, staffName } from
 import { todayVN, hm, byName, addDays } from '../core/utils.js';
 import { listByClass } from './students.js';
 import { approvedLeaves, leaveMapOn } from './leaves.js';
-import { homeRows, homeMapOn } from './homeVisits.js';
-import { tripsSince } from './gate.js';
+import { homeTrips, homeMapOn } from './homeVisits.js';
 import { offRows, matchOff } from './calendar.js';
 
 export const SESSION_STATUS = {
@@ -131,13 +130,12 @@ export async function weekGrid(classId, dates, sess) {
   const students = await listByClass(classId);
   const maList = students.map(s => s.ma_hs);
   const sorted = [...dates].sort();
-  const [sessions, offs, leaves, homes] = await Promise.all([
+  const [sessions, offs, leaves, trips] = await Promise.all([
     q(sb.from('attendance_sessions').select(SES).eq('class_id', classId).eq('session', sess).in('date', dates)),
     offRows(dates),
     approvedLeaves(maList, sorted[0], sorted[sorted.length - 1]),
-    homeRows(maList, dates),
+    homeTrips(maList, dates),
   ]);
-  const trips = homes.length ? await tripsSince([...new Set(homes.map(h => h.ma_hs))], new Date(addDays(sorted[0], -3) + 'T00:00:00+07:00').toISOString()) : [];
   const ids = sessions.filter(s => s.status !== 'khong_diem_danh').map(s => s.id);
   const recs = ids.length ? await q(sb.from('attendance_records').select('session_id,ma_hs,status').in('session_id', ids)) : [];
 
@@ -148,7 +146,7 @@ export async function weekGrid(classId, dates, sess) {
     const row = cells[date] = {};
     if (off || s?.status === 'khong_diem_danh') { maList.forEach(m => { row[m] = off ? 'off' : 'skip'; }); continue; }
     const rec = s ? Object.fromEntries(recs.filter(r => r.session_id === s.id).map(r => [r.ma_hs, r])) : {};
-    const lv = { ...homeMapOn(homes, date, 'diem_danh', sess, trips), ...leaveMapOn(leaves, date) };
+    const lv = { ...homeMapOn(trips, date, 'diem_danh', sess), ...leaveMapOn(leaves, date) };
     maList.forEach(m => { row[m] = statusOf(m, rec, lv); });
   }
   return { students, cells };

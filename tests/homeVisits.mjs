@@ -1,4 +1,4 @@
-// Test VỀ NHÀ CUỐI TUẦN (010) trên Supabase THẬT: `npm run test:home`
+// Test VỀ NHÀ CUỐI TUẦN (010, 014: chỉ tính khi bảo vệ quét ra) trên Supabase THẬT: `npm run test:home`
 // - Cán bộ quản lý (quyền sửa): tick / bỏ tick / chọn cả lớp, cuối tuần này + sau; không sửa cuối tuần đã qua.
 // - GVCN (xem): đọc được, không sửa được. Lớp trưởng / cán bộ khác: không thấy gì.
 // - Ban giám hiệu: xem toàn trường, sửa cả cuối tuần đã qua, xuất Excel (lớp / khối / toàn trường), nhật ký.
@@ -24,6 +24,7 @@ async function loginAs(email) {
 }
 
 const t = tally(), ok = t.ok;
+const TEST_MARK = 'TEST về nhà 014';
 const today = vnToday(), started = new Date().toISOString();
 const cur = hv.weekendOf(today), next = shiftDay(cur, 7), past = shiftDay(cur, -7);
 const WEEKS = [cur, next, past];
@@ -87,17 +88,31 @@ try {
   r = await sb.from('home_visits').delete().eq('class_id', cls.id).eq('weekend', cur).select();
   ok(!r.data?.length, 'GVCN không xoá được', r.data);
 
-  /* ================= tính như có phép (011): chiều T6 → hết CN ================= */
-  const fri = shiftDay(cur, -1), sun = shiftDay(cur, 1), mon = shiftDay(cur, 2);
+  /* ================= chỉ tính về nhà khi BẢO VỆ QUÉT RA (014) ================= */
+  const fri = shiftDay(cur, -1), sun = shiftDay(cur, 1), mon = shiftDay(cur, 2), wed = shiftDay(cur, -3);
   const away = async (fn, d, slot) => !!(await rpc(fn, { p_class: cls.id, p_date: d, [fn === 'att_day' ? 'p_session' : 'p_meal']: slot })).leaves[a.ma_hs];
+  ok(!(await away('att_day', cur, 'sang')) && !(await away('meal_day', fri, 'toi')), 'Chỉ tick tên: CHƯA tính về nhà');
+  ok(!(await att.getDay(cls.id, cur, 'sang')).leaves[a.ma_hs], 'getDay: chỉ tick tên chưa tính về nhà');
+  // bảo vệ quét ra 15:00 thứ Sáu (ghi thẳng bằng svc, đánh dấu reason để dọn)
+  const tripIns = await svc.post('gate_trips', { ma_hs: a.ma_hs, class_id: cls.id, basis: 'home', weekend: cur, reason: TEST_MARK,
+    out_at: fri + 'T15:00:00+07:00' });
+  ok(tripIns.ok, 'Ghi lượt ra cổng thử', tripIns.data);
   ok(!(await away('att_day', fri, 'sang')) && await away('att_day', fri, 'chieu') && await away('att_day', cur, 'sang') && await away('att_day', sun, 'toi') && !(await away('att_day', mon, 'sang')),
-    'Điểm danh: về nhà = có phép từ chiều T6 đến hết CN');
+    'Điểm danh: có phép từ buổi lúc quét ra (chiều T6) tới hết CN');
   ok(!(await away('meal_day', fri, 'trua')) && await away('meal_day', fri, 'toi') && await away('meal_day', sun, 'toi') && !(await away('meal_day', mon, 'sang')),
-    'Giờ ăn: về nhà = tự cắt cơm từ bữa tối T6 đến hết CN');
+    'Giờ ăn: cắt cơm từ bữa bắt đầu sau lúc quét ra (ăn trưa rồi mới về) tới hết CN');
   const lvA = (await att.getDay(cls.id, cur, 'sang')).leaves[a.ma_hs];
-  ok(lvA?.home && (await att.getDay(cls.id, cur, 'sang')).stats.ex >= 1, 'getDay: học sinh về nhà tính vắng có phép', lvA);
-  const grid = await att.weekGrid(cls.id, [fri, cur, sun, mon], 'chieu');
-  ok(grid.cells[fri][a.ma_hs] === 'excused' && grid.cells[sun][a.ma_hs] === 'excused' && grid.cells[mon][a.ma_hs] === 'pending' && grid.cells[cur][b.ma_hs] === 'pending', 'Bảng 7 ngày: đúng các buổi về nhà', [grid.cells[fri][a.ma_hs], grid.cells[mon][a.ma_hs]]);
+  ok(lvA?.home && (await att.getDay(cls.id, cur, 'sang')).stats.ex >= 1, 'getDay: đã quét ra → vắng có phép', lvA);
+  const grid = await att.weekGrid(cls.id, [wed, fri, cur, sun, mon], 'chieu');
+  ok(grid.cells[wed][a.ma_hs] === 'pending' && grid.cells[fri][a.ma_hs] === 'excused' && grid.cells[sun][a.ma_hs] === 'excused' && grid.cells[mon][a.ma_hs] === 'pending' && grid.cells[cur][b.ma_hs] === 'pending',
+    'Bảng 7 ngày: đúng các buổi về nhà', [grid.cells[wed][a.ma_hs], grid.cells[fri][a.ma_hs], grid.cells[mon][a.ma_hs]]);
+  // quét trở lại 15:00 thứ Bảy → từ buổi tối T7 là học sinh bình thường
+  await svc.patch(`gate_trips?reason=eq.${encodeURIComponent(TEST_MARK)}`, { in_at: cur + 'T15:00:00+07:00' });
+  ok(await away('att_day', cur, 'chieu') && !(await away('att_day', cur, 'toi')) && !(await away('att_day', sun, 'sang')), 'Quét trở lại: hết tính về nhà từ buổi sau');
+  await svc.patch(`gate_trips?reason=eq.${encodeURIComponent(TEST_MARK)}`, { in_at: null });
+  // ra sớm từ thứ Tư (quét được mọi ngày) → có phép từ chiều T4
+  await svc.patch(`gate_trips?reason=eq.${encodeURIComponent(TEST_MARK)}`, { out_at: wed + 'T14:00:00+07:00' });
+  ok(!(await away('att_day', wed, 'sang')) && await away('att_day', wed, 'chieu') && await away('att_day', shiftDay(wed, 1), 'sang'), 'Ra sớm giữa tuần: tính từ lúc quét ra');
 
   /* ================= Lớp trưởng (thấy để điểm danh) / cán bộ khác (không thấy) ================= */
   if (monitor) {
@@ -139,6 +154,8 @@ try {
   const feed = await audit.feed({ from: today, to: today, group: 'home' });
   ok(feed.some(x => /Xác nhận về nhà/.test(x.text)) && feed.some(x => /Bỏ xác nhận về nhà/.test(x.text)), 'Nhật ký ghi tick / bỏ tick', feed.slice(0, 3).map(x => x.text));
 } finally {
+  await svc.del(`gate_trips?reason=eq.${encodeURIComponent(TEST_MARK)}`);
+  await svc.del(`audit_log?table_name=eq.gate_trips&at=gte.${encodeURIComponent(started)}`);
   await svc.del(`home_visits?class_id=eq.${cls.id}&weekend=in.(${WEEKS})`);
   await svc.del(`audit_log?table_name=eq.home_visits&at=gte.${encodeURIComponent(started)}`);
   await sb.auth.signOut().catch(() => {});
