@@ -78,7 +78,9 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 - Không có trong danh sách → báo "chưa có trong danh sách được phép về"; bảo vệ chọn / ghi lý do để cho ra, hoặc "Không cho ra" (không ghi gì).
 - Đã quét trở lại → từ buổi / bữa bắt đầu sau giờ trở lại không còn tính về nhà (có phép, cắt cơm). Giờ bắt đầu buổi / bữa: settings `slot_start`.
 - Thẻ cũ bị khoá; quét lại trong 2 phút phải xác nhận; bảo vệ huỷ được lượt mình quét trong 10 phút (Ban giám hiệu huỷ mọi lượt).
-- Trang theo dõi: đang ở ngoài, đã trở lại, đăng ký về mà chưa ra cổng. GVCN thấy "đã ra cổng" khi điểm danh. Ban giám hiệu có trang Ra vào cổng; trang Về nhà + Excel có giờ ra / trở lại và danh sách ra cổng ngoài danh sách.
+- Camera mở liên tục như giờ ăn; học sinh ngoài danh sách thì chọn lý do / không cho ra ngay trong khung camera.
+- Trang theo dõi (theo diễn biến): đăng ký về mà chưa ra cổng → đang ở ngoài → đã trở lại. GVCN thấy "đã ra cổng" khi điểm danh.
+- **Chỉ bảo vệ được quét** (013). Ban giám hiệu có trang Ra vào cổng để XEM và huỷ lượt quét nhầm, không quét cho phép về. Trang Về nhà + Excel có giờ ra / trở lại và danh sách ra cổng ngoài danh sách.
 
 ### 3.8 Tài khoản cá nhân
 - Bắt đổi mật khẩu ở lần đăng nhập đầu tiên. Sau đó tự đổi được bất cứ lúc nào.

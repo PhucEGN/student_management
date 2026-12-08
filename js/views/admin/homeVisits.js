@@ -29,19 +29,21 @@ export default {
     const going = Object.fromEntries(rows.filter(r => r.class_id === classId).map(r => [r.ma_hs, r]));
     const nCls = students.filter(s => going[s.ma_hs]).length;
 
-    const top = '<section class="card full"><div class="row">' +
-        '<label class="f" style="flex:0 1 320px">Cuối tuần<select data-change="hv-week">' + options(hv.weekendChoices(8), sat, w => w.code) + '</select></label></div>' +
-        '<div class="stats">' + stat('Học sinh về nhà', rows.length, 'ok') + stat('Ở lại trường', Math.max(0, total - rows.length)) +
-          stat('Lớp có học sinh về', sum.filter(x => x.going.length).length + '/' + classes.length) +
-          stat('Đã ra cổng', outN, 'n') + stat('Đã trở lại', backN, 'ok') + stat('Ra cổng ngoài danh sách', extra.length, extra.length ? 'w' : '') + '</div>' +
-        '<div class="row"><label class="f" style="flex:0 1 360px">Xuất Excel<select data-search data-change="hv-scope">' + options(homeScopes(), scope, o => o.code) + '</select></label>' +
-          '<button class="btn" style="align-self:flex-end" data-act="hv-xl">' + ic('excel', 18) + 'Tải Excel</button></div>' +
-      '</section>';
+    // 1 hàng công cụ: chọn cuối tuần · phạm vi Excel · nút tải
+    const tools = '<section class="card"><div class="row" style="align-items:flex-end">' +
+        '<label class="f" style="flex:1 1 240px">Cuối tuần<select data-change="hv-week">' + options(hv.weekendChoices(8), sat, w => w.code) + '</select></label>' +
+        '<label class="f" style="flex:2 1 300px">Xuất Excel<select data-search data-change="hv-scope">' + options(homeScopes(), scope, o => o.code) + '</select></label>' +
+        '<button class="btn none" data-act="hv-xl">' + ic('excel', 18) + 'Tải Excel</button></div></section>';
+    // thứ tự theo diễn biến: về nhà → ra cổng → trở lại
+    const stats = '<div class="stats">' + stat('Học sinh về nhà', rows.length, 'ok') + stat('Đã ra cổng', outN) + stat('Đã trở lại', backN, 'ok') +
+      stat('Ra cổng ngoài danh sách', extra.length, extra.length ? 'w' : '') + stat('Ở lại trường', Math.max(0, total - rows.length)) +
+      stat('Lớp có học sinh về', sum.filter(x => x.going.length).length + '/' + classes.length) + '</div>';
 
-    const table = '<section class="card"><h2>Theo lớp</h2><div class="scroll"><table class="data"><thead><tr><th>Lớp</th><th>Sĩ số</th><th>Về nhà</th><th>Ở lại</th><th></th></tr></thead><tbody>' +
+    const table = '<section class="card"><h2>Theo lớp</h2><div class="scroll"><table class="data"><thead><tr><th>Lớp</th><th>Sĩ số</th><th>Về nhà</th><th>Đã ra cổng</th><th>Đã trở lại</th><th></th></tr></thead><tbody>' +
       sum.map(x => '<tr><td><b>' + esc(x.cls.name) + '</b><span class="cell-sub">' + esc(x.cls.homeroom_name || '') + '</span></td><td>' + x.size + '</td>' +
-        '<td>' + (x.going.length ? chip(String(x.going.length), 'ok') : '0') + '</td><td>' + Math.max(0, x.size - x.going.length) + '</td>' +
-        '<td><button class="btn ghost sm none" data-act="hv-pick" data-id="' + esc(x.cls.id) + '"' + (x.cls.id === classId ? ' aria-current="true"' : '') + '>Xem</button></td></tr>').join('') +
+        '<td>' + (x.going.length ? chip(String(x.going.length), 'ok') : '0') + '</td>' +
+        '<td>' + x.going.filter(r => trips[r.ma_hs]).length + '</td><td>' + x.going.filter(r => trips[r.ma_hs]?.in_at).length + '</td>' +
+        '<td><button class="btn ' + (x.cls.id === classId ? '' : 'ghost ') + 'sm none" data-act="hv-pick" data-id="' + esc(x.cls.id) + '"' + (x.cls.id === classId ? ' aria-current="true"' : '') + ' aria-label="Xem lớp ' + esc(x.cls.name) + '">Xem</button></td></tr>').join('') +
       '</tbody></table></div></section>';
 
     const list = cls ? students.map(s => {
@@ -68,7 +70,7 @@ export default {
       '</div></section>';
 
     return pageHead('Cán bộ quản lý tick học sinh được về nhà · ' + hv.weekendLong(sat), 'Về nhà cuối tuần') +
-      '<div class="grid">' + top + table + detail + extraCard + '</div>';
+      '<div class="stack">' + tools + stats + '<div class="cols2">' + table + detail + '</div>' + extraCard + '</div>';
   },
 
   actions: {

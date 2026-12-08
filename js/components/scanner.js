@@ -4,6 +4,10 @@
  *
  * openScanner({ title, onCode }) — onCode(text) trả về kết quả { tone, title, msg, student?, ... }
  * để hiện ngay trong khung.
+ *
+ * Kết quả có thể kèm `prompt` để người quét chọn ngay trong khung (camera vẫn mở, tạm dừng quét tới khi chọn xong):
+ *   prompt = { quick: ['Lý do 1', ...], inputLabel, placeholder,
+ *              actions: [{ label, ghost?, needsValue?, run: async value => kết quả mới (có thể lại có prompt) }] }
  */
 import { esc } from '../core/utils.js';
 import { scanResult } from './ui.js';
@@ -13,7 +17,7 @@ const FRAME_INTERVAL = 200;      // ms giữa 2 lần đọc khung hình
 
 let S = null;
 
-export function openScanner({ title, onCode, hint = 'Đưa mã QR trên thẻ vào giữa khung.' }) {
+export function openScanner({ title, onCode, hint = 'Đưa mã QR trên thẻ vào giữa khung.', sameCodeCooldown = SAME_CODE_COOLDOWN }) {
   closeScanner();
   const el = document.createElement('div');
   el.className = 'scanner';
@@ -27,7 +31,7 @@ export function openScanner({ title, onCode, hint = 'Đưa mã QR trên thẻ v�
     '<div class="scanner-result" aria-live="polite"><p class="sub">' + esc(hint) + '</p></div>';
   document.body.appendChild(el);
   el.querySelector('[data-scanner-close]').addEventListener('click', closeScanner);
-  S = { el, stream: null, timer: 0, last: '', lastAt: 0, busy: false, onCode, count: 0, detector: null, canvas: document.createElement('canvas') };
+  S = { el, stream: null, timer: 0, last: '', lastAt: 0, busy: false, paused: false, onCode, cooldown: sameCodeCooldown, count: 0, detector: null, canvas: document.createElement('canvas') };
   document.addEventListener('keydown', onKey);
   start(S);
 }
@@ -47,7 +51,38 @@ function onKey(e) { if (e.key === 'Escape') closeScanner(); }
 
 function show(r) {
   if (!S) return;
-  S.el.querySelector('.scanner-result').innerHTML = scanResult(r);
+  const box = S.el.querySelector('.scanner-result');
+  const p = r?.prompt;
+  box.innerHTML = scanResult(r) + (p ? promptHtml(p) : '');
+  S.paused = !!p;
+  if (!p) return;
+  const s = S, input = box.querySelector('input');
+  box.querySelectorAll('[data-quick]').forEach(b => b.addEventListener('click', () => { input.value = b.dataset.quick; input.focus(); }));
+  box.querySelectorAll('[data-run]').forEach(b => b.addEventListener('click', async () => {
+    const a = p.actions[+b.dataset.run], value = input ? input.value.trim() : '';
+    if (a.needsValue && !value) { input.focus(); input.setAttribute('aria-invalid', 'true'); return; }
+    box.querySelectorAll('button').forEach(x => { x.disabled = true; });
+    let res;
+    try { res = await a.run(value); } catch (e) { res = { tone: 'b', title: 'Có lỗi', msg: e.message }; }
+    if (S !== s) return;
+    s.lastAt = Date.now(); // thẻ còn trước camera: chờ hết thời gian chờ mới đọc lại
+    counted(s, res);
+    show(res);
+  }));
+}
+
+function promptHtml(p) {
+  return (p.quick?.length ? '<div class="pick" role="group" aria-label="Chọn nhanh">' + p.quick.map(q => '<button type="button" data-quick="' + esc(q) + '">' + esc(q) + '</button>').join('') + '</div>' : '') +
+    (p.inputLabel ? '<label class="f">' + esc(p.inputLabel) + '<input type="text" maxlength="200" placeholder="' + esc(p.placeholder || '') + '"></label>' : '') +
+    '<div class="row">' + p.actions.map((a, i) => '<button type="button" class="btn' + (a.ghost ? ' ghost' : '') + '" data-run="' + i + '">' + esc(a.label) + '</button>').join('') + '</div>';
+}
+
+function counted(s, r) {
+  if (r && !r.prompt && (r.tone === 'ok' || r.tone === 'n')) {
+    s.count++;
+    s.el.querySelector('#scanCount').textContent = 'Đã quét ' + s.count + ' lượt';
+    navigator.vibrate?.(60);
+  }
 }
 
 async function start(s) {
@@ -93,22 +128,18 @@ async function readFrame(s, v) {
 
 async function tick(s) {
   const v = s.el.querySelector('video');
-  if (s.busy || v.readyState < 2 || !v.videoWidth) return;
+  if (s.busy || s.paused || v.readyState < 2 || !v.videoWidth) return;
   let text = null;
   try { text = await readFrame(s, v); } catch { text = null; }
   if (!text) return;
   const now = Date.now();
-  if (text === s.last && now - s.lastAt < SAME_CODE_COOLDOWN) return;
+  if (text === s.last && now - s.lastAt < s.cooldown) return;
   s.last = text; s.lastAt = now; s.busy = true;
   try {
     const r = await s.onCode(text);
     if (S !== s) return;
+    counted(s, r);
     show(r);
-    if (r && (r.tone === 'ok' || r.tone === 'n')) {
-      s.count++;
-      s.el.querySelector('#scanCount').textContent = 'Đã quét ' + s.count + ' lượt';
-      navigator.vibrate?.(60);
-    }
   } catch (e) {
     show({ tone: 'b', title: 'Có lỗi', msg: e.message });
   } finally {

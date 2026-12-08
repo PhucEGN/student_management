@@ -83,6 +83,7 @@ async function render() {
     const id = location.hash.slice(1);
     const view = id === changePassword.id ? changePassword : nav.find(v => v.id === id) || nav[0];
     const body = !admin && !guardMode && !session.classes.length ? noAssignment() : await view.render(ctx);
+    if (my !== token || !session.user) return; // đã đăng xuất / có lần vẽ mới trong lúc chờ máy chủ
     const cls = currentClass();
 
     paint(my, view, renderShell({

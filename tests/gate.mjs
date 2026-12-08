@@ -119,6 +119,8 @@ try {
 
   /* ================= về nhà + đã trở lại → hết "có phép" ================= */
   await loginAs(bgh.email);
+  await t.rejects(() => gate.scan(C.ma, C.v, { reason: 'test BGH quét' }), /Chỉ bảo vệ/, 'Ban giám hiệu KHÔNG quét được cho học sinh ra cổng');
+  ok((await gate.board()).out.some(x => x.ma_hs === B.ma), 'Ban giám hiệu vẫn xem được bảng cổng');
   await hv.setHome(cls.id, past, C.ma, true);
   created.home = true;
   const fri = shiftDay(past, -1), sun = shiftDay(past, 1);

@@ -78,16 +78,18 @@ export default {
           '<label class="f" style="flex:1 1 150px">Đến ngày<input type="date" id="rp-to" value="' + f.to + '" max="' + t + '"></label>' +
           '<button class="btn ghost none" type="submit" style="align-self:flex-end">Áp dụng</button>' +
         '</form><p class="tiny sub">Đang xem: ' + (f.from === f.to ? 'ngày ' + dmy(f.from) : 'từ ' + dmy(f.from) + ' đến ' + dmy(f.to)) + '. Áp dụng cho mọi báo cáo theo ngày bên dưới.</p></section>' +
-      '<div class="grid">' + absCard +
+      '<div class="cols3 even">' + absCard +
         card('Chuyên cần theo lớp', 'Mỗi lớp: số buổi đã gửi / chưa gửi / không điểm danh, số lượt có mặt và vắng, tỉ lệ chuyên cần. Kèm danh sách buổi báo không điểm danh và lý do.', 'attendance') +
         card('Phiếu phép', 'Tất cả phiếu phép có hiệu lực trong khoảng ngày: học sinh, lý do, số ngày, trạng thái, người lập, người duyệt.', 'leaves') +
         card('Vi phạm', 'Tổng hợp theo lớp × loại lỗi, theo từng học sinh, và chi tiết từng biên bản (giờ, ghi chú, người ghi).', 'violations') +
         card('Suất ăn', 'Số học sinh đã ăn / cắt cơm / không đến theo từng ngày và bữa, theo lớp. Dùng để đối chiếu với nhà bếp.', 'meals') +
-        card('Về nhà cuối tuần', 'Chọn 1 lớp: danh sách tên học sinh về nhà (kèm người xác nhận) và học sinh ở lại. Chọn toàn trường hoặc 1 khối: từng lớp kèm số lượng về nhà. Không phụ thuộc khoảng ngày ở trên.', 'home',
-          '<div class="row"><label class="f" style="flex:1 1 220px">Cuối tuần<select data-change="hv-week">' + options(weekendChoices(8), hvf.weekend, w => w.code) + '</select></label>' +
-          '<label class="f" style="flex:1 1 220px">Phạm vi<select data-search data-change="hv-scope">' + options(rp.homeScopes(), hvf.scope, o => o.code) + '</select></label></div>') +
         card('Danh sách học sinh', 'Toàn trường năm học ' + session.year.name + ': sĩ số theo lớp (nam/nữ) và danh sách học sinh kèm GVCN, trạng thái. Không phụ thuộc khoảng ngày.', 'students') +
         card('Cán bộ & phân công', 'Danh sách cán bộ có tài khoản, email, trạng thái, lớp chủ nhiệm và bảng phân công người × lớp × lĩnh vực.', 'staff') +
+        // Về nhà: có ô chọn riêng nên trải hết chiều ngang, các ô + nút trên 1 hàng
+        '<section class="card full"><h2>Về nhà cuối tuần</h2><p class="sub">Chọn 1 lớp: danh sách tên học sinh về nhà (kèm người xác nhận, giờ ra cổng / trở lại) và học sinh ở lại. Chọn toàn trường hoặc 1 khối: từng lớp kèm số lượng. Không phụ thuộc khoảng ngày ở trên.</p>' +
+          '<div class="row" style="align-items:flex-end"><label class="f" style="flex:1 1 240px">Cuối tuần<select data-change="hv-week">' + options(weekendChoices(8), hvf.weekend, w => w.code) + '</select></label>' +
+          '<label class="f" style="flex:2 1 300px">Phạm vi<select data-search data-change="hv-scope">' + options(rp.homeScopes(), hvf.scope, o => o.code) + '</select></label>' +
+          xlBtn('home').replace('class="btn"', 'class="btn none"') + '</div></section>' +
       '</div>';
   },
 
