@@ -19,7 +19,7 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 | Hiệu trưởng | Hiệu trưởng | Toàn quyền. Mọi chỉnh sửa quan trọng đều do Hiệu trưởng làm. |
 | GVCN | Giáo viên | Mặc định được giao: Điểm danh, Phiếu phép, Thẻ QR cho lớp mình chủ nhiệm |
 | Cán bộ quản lý | Giáo viên | Mặc định được giao: Giờ ăn, Vi phạm cho các lớp ghi trong file phân công |
-| Phó hiệu trưởng | Phó hiệu trưởng | Quyền như Hiệu trưởng (cùng `role = 'principal'`). Web chỉ đổi tên chức danh khi cột `position` của cán bộ bắt đầu bằng "Phó hiệu trưởng". |
+| Phó Hiệu trưởng | không có | Chưa cấp quyền |
 | Giáo viên bộ môn | không có | Không tạo tài khoản |
 
 **Phân công theo người × lớp × lĩnh vực.** Có 5 lĩnh vực: `diem_danh`, `phieu_phep`, `the_qr`, `gio_an`, `vi_pham`.
@@ -44,10 +44,12 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 - Phép ≤ 3 ngày: tự động duyệt. Phép > 3 ngày: chờ Hiệu trưởng duyệt.
 - Phép đã duyệt sẽ tự động: Có phép khi điểm danh, cắt cơm khi đến bữa.
 
-### 3.3 Thẻ QR (GVCN)
+### 3.3 Thẻ QR (GVCN, Hiệu trưởng, Phó hiệu trưởng)
 - Mã trên thẻ gồm mã HS và phiên bản thẻ.
-- In thẻ cả lớp ra giấy A4.
-- **Báo mất và cấp lại**: tăng phiên bản. Từ đó quét thẻ cũ sẽ báo lỗi.
+- **Xuất PDF** (A4 dọc, 10 thẻ/trang, thẻ cỡ chuẩn 85,6 × 54 mm, cắt theo viền): cả lớp, các em đang lọc theo ô tìm, hoặc 1 em (nút PDF trên từng thẻ, dùng khi in lại thẻ mất).
+- **Báo mất và cấp lại**: tăng phiên bản. Từ đó quét thẻ cũ sẽ báo lỗi. Cấp lại xong web hỏi có tải luôn PDF thẻ mới không.
+- Ban giám hiệu có trang Thẻ QR riêng: xem / cấp lại thẻ của mọi lớp, và **in hàng loạt**: 1 file PDF toàn trường hoặc 1 cấp (Tiểu học / THCS / THPT), xếp theo lớp rồi tên. Toàn trường ~1.060 thẻ ≈ 107 trang, ~1 MB, tạo trong ~2 giây.
+- PDF tạo ngay trong trình duyệt: jsPDF tải từ CDN khi bấm lần đầu (có SRI), font Be Vietnam Pro để ở `css/fonts/` (giấy phép OFL), mã QR vẽ dạng vector.
 
 ### 3.4 Giờ ăn (Cán bộ quản lý)
 - Có 3 bữa: sáng, trưa, tối. **Chỉ quét học sinh của lớp được phân công.**

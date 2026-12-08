@@ -45,6 +45,7 @@ npm test        # chạy các service của web bằng tài khoản thật: GVCN
 npm run test:rls  # gọi thẳng API để thử luật phân quyền của database
 npm run test:ui   # mở web trong trình duyệt giả lập, đăng nhập và bấm nút thật
 npm run test:reports  # nhật ký + báo cáo: số liệu đúng, file .xlsx tạo được và đọc lại được
+npm run test:cards    # thẻ QR: thẻ toàn trường / từng cấp, cấp lại thẻ, dựng PDF bằng dữ liệu thật
 ```
 
 Cả hai bộ test chạy trên **Supabase thật** và cần `scripts/.env` cùng file `scripts/output/tai-khoan-*.csv` (để biết email từng vai trò). Test đăng nhập bằng mã dùng 1 lần tạo từ khoá secret nên **không cần mật khẩu** và không đổi mật khẩu của ai. Test ghi dữ liệu thử vào hôm nay ở lớp 5A1 và tự dọn sạch khi chạy xong.
@@ -64,6 +65,7 @@ Cần `SUPABASE_DB_URL` trong `scripts/.env` (xem `scripts/.env.example`). Mỗi
 ```
 index.html              khung trang + thư viện (supabase-js, QR) qua CDN
 css/                    base (biến màu) · layout · components · print (in thẻ A4)
+  fonts/                font Be Vietnam Pro (giấy phép OFL) cho file PDF thẻ học sinh
 js/
   config.js             địa chỉ Supabase, khoá publishable, tiền tố mã QR
   main.js               khởi động, điều hướng #hash, chọn chế độ theo vai trò, gom sự kiện
@@ -71,7 +73,7 @@ js/
   data/                 supabase.js: nơi DUY NHẤT tạo kết nối, đổi lỗi sang tiếng Việt
   services/             nghiệp vụ, mỗi lĩnh vực 1 file (điểm danh, giờ ăn, phép, vi phạm…)
   components/           khung trang, khung quét camera, bộ nút quét, mẩu HTML dùng chung
-  lib/                  vẽ QR, đọc QR từ ảnh, nén ảnh
+  lib/                  vẽ QR, đọc QR từ ảnh, nén ảnh, xuất Excel, xuất PDF thẻ (cardPdf.js)
   views/
     shared/             đăng nhập, đổi mật khẩu
     teacher/            chế độ Giáo viên (GVCN + Cán bộ quản lý)

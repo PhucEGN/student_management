@@ -1,6 +1,7 @@
 /* Thẻ QR học sinh: nội dung mã, đọc mã khi quét, cấp lại thẻ khi mất. */
-import { rpc } from '../data/backend.js';
-import { guard } from '../core/session.js';
+import { sb, rpc, all } from '../data/backend.js';
+import { session, guard, guardPrincipal } from '../core/session.js';
+import { byName } from '../core/utils.js';
 import { CONFIG } from '../config.js';
 
 const QR_RE = new RegExp('^' + CONFIG.qrPrefix + '\\|([^|]+)\\|v(\\d+)$');
@@ -25,6 +26,32 @@ export function parseCard(text, students, { manual = false, className = '' } = {
     return { err: { title: 'Thẻ cũ đã bị khoá', msg: s.full_name + ' đã được cấp thẻ mới (v' + s.card_version + '). Thu lại thẻ này.' } };
   }
   return { student: s };
+}
+
+/** Dữ liệu 1 thẻ để vẽ / xuất PDF. */
+export const cardData = (s, className) => ({
+  full_name: s.full_name, class_name: className, ma_hs: s.ma_hs, card_version: s.card_version, payload: qrPayload(s),
+});
+
+/** Tên trường + năm học in trên thẻ. */
+export const cardMeta = title => ({
+  school: session.settings.school_name || 'TRƯỜNG', year: session.year.name.replace('-', '–'), title,
+});
+
+/**
+ * Thẻ của học sinh đang học, toàn trường hoặc 1 cấp (tieu_hoc / thcs / thpt), xếp theo lớp rồi tên.
+ * Chỉ Hiệu trưởng / Phó hiệu trưởng (dùng để in hàng loạt).
+ */
+export async function schoolCards(level = '') {
+  guardPrincipal();
+  const classes = session.classes.filter(c => !level || c.level === level);
+  const order = new Map(classes.map((c, i) => [c.id, i]));
+  const rows = await all(() => sb.from('enrollments')
+    .select('class_id,students!inner(ma_hs,full_name,card_version,status)')
+    .eq('school_year_id', session.year.id).eq('students.status', 'dang_hoc').order('id'));
+  return rows.filter(e => order.has(e.class_id))
+    .sort((a, b) => order.get(a.class_id) - order.get(b.class_id) || byName(a.students, b.students))
+    .map(e => cardData(e.students, classes[order.get(e.class_id)].name));
 }
 
 /** Báo mất thẻ: tăng phiên bản, thẻ cũ quét sẽ bị từ chối. Trả về phiên bản mới. */

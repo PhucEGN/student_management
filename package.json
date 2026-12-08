@@ -9,7 +9,8 @@
     "test:rls": "node tests/rls.mjs",
     "test:ui": "node tests/ui.mjs",
     "sql": "node scripts/run_sql.mjs",
-    "test:reports": "node tests/reports.mjs"
+    "test:reports": "node tests/reports.mjs",
+    "test:cards": "node tests/cards.mjs"
   },
   "devDependencies": {
     "@supabase/supabase-js": "2.120.0",
