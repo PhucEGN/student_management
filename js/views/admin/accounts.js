@@ -27,7 +27,7 @@ export default {
   id: 'tai-khoan', title: 'Tài khoản', icon: 'key',
 
   async render() {
-    const list = await staff.listStaff();
+    const list = (await staff.listStaff()).filter(s => s.staff_type !== 'lop_truong'); // lớp trưởng: trang Lớp trưởng
     const pw = shown
       ? '<div class="res ok"><div style="flex:1"><b>Mật khẩu mặc định của ' + esc(shown.name) + ':</b> <span class="pw">' + esc(shown.password) + '</span>' +
         '<div class="small">Ghi lại và gửi riêng cho người dùng. Mật khẩu chỉ hiện một lần; họ sẽ phải đổi ở lần đăng nhập đầu.</div></div>' +
@@ -43,7 +43,7 @@ export default {
         '<label class="f" style="flex:2 1 220px">Email<input type="email" id="st-email" required placeholder="ten@demo.local nếu chưa có email thật"></label>' +
         '<label class="f" style="flex:1 1 160px">Loại<select id="st-type">' + options(TYPES, 'giao_vien', o => o.code) + '</select></label>' +
       '</div><button class="btn" type="submit">Thêm và tạo tài khoản</button>' +
-      '<p class="tiny sub">Sau khi thêm, vào trang Phân công để giao lớp và lĩnh vực.</p></form>';
+      '<p class="tiny sub">Sau khi thêm, vào trang Phân công để giao lớp và lĩnh vực. Tài khoản lớp trưởng quản lý ở trang Lớp trưởng.</p></form>';
   },
 
   unmount() { shown = null; },

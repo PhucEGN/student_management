@@ -46,6 +46,7 @@ npm run test:rls  # gọi thẳng API để thử luật phân quyền của dat
 npm run test:ui   # mở web trong trình duyệt giả lập, đăng nhập và bấm nút thật
 npm run test:reports  # nhật ký + báo cáo: số liệu đúng, file .xlsx tạo được và đọc lại được
 npm run test:cards    # thẻ QR: thẻ toàn trường / từng cấp, cấp lại thẻ, dựng PDF bằng dữ liệu thật
+npm run test:monitors # lớp trưởng: chỉ điểm danh được lớp mình, mọi thứ khác bị chặn
 ```
 
 Cả hai bộ test chạy trên **Supabase thật** và cần `scripts/.env` cùng file `scripts/output/tai-khoan-*.csv` (để biết email từng vai trò). Test đăng nhập bằng mã dùng 1 lần tạo từ khoá secret nên **không cần mật khẩu** và không đổi mật khẩu của ai. Test ghi dữ liệu thử vào hôm nay ở lớp 5A1 và tự dọn sạch khi chạy xong.
@@ -81,7 +82,7 @@ js/
 supabase/
   migrations/           001 bảng · 002 quyền (RLS, trigger, hàm) · 003 kho ảnh · 004 hàm gộp truy vấn
                         005 chặn tài khoản tự đăng ký · 006 nhật ký · 007 báo cáo
-                        008 tăng tốc RLS (giữ nguyên quyền)
+                        008 tăng tốc RLS (giữ nguyên quyền) · 009 tài khoản lớp trưởng (chỉ điểm danh)
   seed/                 danh mục lỗi, cấu hình mặc định
   setup.sql             gộp tất cả để chạy 1 lần (tạo bằng build_setup.sh)
   functions/admin-users Edge Function quản lý tài khoản

@@ -1,6 +1,6 @@
-/* Điểm danh theo buổi (GVCN). */
+/* Điểm danh theo buổi (GVCN, lớp trưởng). Lớp trưởng không thấy nút "không điểm danh". */
 import { todayVN, vnDate, hm, esc } from '../../core/utils.js';
-import { session, can, sessionName } from '../../core/session.js';
+import { session, can, isMonitor, sessionName } from '../../core/session.js';
 import { currentClass, defaultSession, state } from '../../core/state.js';
 import * as att from '../../services/attendance.js';
 import { listByClass } from '../../services/students.js';
@@ -60,7 +60,7 @@ export default {
     if (day.off) return head + banner('n', 'Buổi ' + sn + ' nghỉ theo lịch nhà trường', day.off.reason);
     if (day.status === 'khong_diem_danh') {
       return head + banner('n', 'Buổi ' + sn + ' không điểm danh', 'Lý do: ' + (day.session.skip_reason || ''),
-        editable ? '<button class="btn ghost none" data-act="unskip">Điểm danh lại</button>' : '');
+        editable && !isMonitor() ? '<button class="btn ghost none" data-act="unskip">Điểm danh lại</button>' : '');
     }
 
     const { students, rec, leaves, stats } = day;
@@ -75,7 +75,7 @@ export default {
         editable ? '<button class="btn ghost none" data-act="reopen">Mở lại</button>' : '');
     } else if (editable) {
       scan += scanControls('att') + scanResult(last) +
-        (skipOpen ? skipForm() : '<button class="btn ghost" type="button" data-act="skip-open">Không điểm danh buổi này…</button>');
+        (isMonitor() ? '' : skipOpen ? skipForm() : '<button class="btn ghost" type="button" data-act="skip-open">Không điểm danh buổi này…</button>');
     } else {
       scan += '<p class="sub">Bạn chỉ có quyền xem điểm danh của lớp này.</p>';
     }

@@ -52,7 +52,8 @@ attendance_records   meal_logs
 | full_name | text | |
 | email | text unique | email demo `@demo.local` cho đến khi có email thật |
 | phone, cccd | text | chỉ Hiệu trưởng xem được |
-| staff_type | `giao_vien` / `can_bo_quan_ly` | |
+| staff_type | `giao_vien` / `can_bo_quan_ly` / `lop_truong` | `lop_truong` = tài khoản học sinh, chỉ điểm danh (009) |
+| ma_hs | text unique → students, nullable | chỉ dùng cho lớp trưởng: học sinh nào. Lớp = lớp em đó đang học |
 | role | `principal` / `teacher` | quyết định web mở chế độ nào |
 | position | text | chức vụ lấy từ file Excel (thông tin, không dùng để phân quyền) |
 | active | bool | khoá tài khoản thì đặt false |

@@ -289,7 +289,7 @@ export async function staffReport() {
         title: title('DANH SÁCH CÁN BỘ CÓ TÀI KHOẢN / PHÂN CÔNG'),
         head: ['STT', 'Họ tên', 'Loại', 'Chức vụ', 'Email đăng nhập', 'SĐT', 'Tài khoản', 'Trạng thái', 'Chủ nhiệm lớp', 'Các lớp được phân công'],
         rows: staff.sort((a, b) => bghRank(a) - bghRank(b) || byName(a, b)).map((s, i) => [
-          i + 1, s.full_name, s.role === 'principal' ? principalTitle(s) : STAFF_TYPE[s.staff_type] || s.staff_type, s.position || '', s.email, s.phone || '',
+          i + 1, s.full_name, s.role === 'principal' ? principalTitle(s) : s.staff_type === 'lop_truong' ? 'Lớp trưởng (học sinh)' : STAFF_TYPE[s.staff_type] || s.staff_type, s.position || '', s.email, s.phone || '',
           s.user_id ? 'Đã có' : 'Chưa có', s.active ? 'Hoạt động' : 'Đã khoá',
           classes.filter(c => c.homeroom_staff_id === s.id).map(c => c.name).join(', '),
           order([...new Set(asg.filter(a => a.staff_id === s.id).map(a => cname(a.class_id)))], names).join(', '),

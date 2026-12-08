@@ -19,7 +19,8 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 | Hiệu trưởng | Hiệu trưởng | Toàn quyền. Mọi chỉnh sửa quan trọng đều do Hiệu trưởng làm. |
 | GVCN | Giáo viên | Mặc định được giao: Điểm danh, Phiếu phép, Thẻ QR cho lớp mình chủ nhiệm |
 | Cán bộ quản lý | Giáo viên | Mặc định được giao: Giờ ăn, Vi phạm cho các lớp ghi trong file phân công |
-| Phó Hiệu trưởng | không có | Chưa cấp quyền |
+| Phó hiệu trưởng | Phó hiệu trưởng | Quyền như Hiệu trưởng (cùng `role = 'principal'`). Web chỉ đổi tên chức danh khi cột `position` của cán bộ bắt đầu bằng "Phó hiệu trưởng". |
+| Lớp trưởng (học sinh) | Lớp trưởng | Chỉ điểm danh lớp mình (xem "Lớp trưởng" ở mục 4). Ban giám hiệu chọn và cấp ở trang **Lớp trưởng**. |
 | Giáo viên bộ môn | không có | Không tạo tài khoản |
 
 **Phân công theo người × lớp × lĩnh vực.** Có 5 lĩnh vực: `diem_danh`, `phieu_phep`, `the_qr`, `gio_an`, `vi_pham`.
@@ -76,6 +77,13 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 - **Quản lý học sinh**: thêm (nhập mã HS, chặn trùng), sửa, chuyển lớp, đánh dấu đã nghỉ (không xoá).
 - **Quản lý lớp, GVCN**.
 - **Phân công**: người × lớp × lĩnh vực.
+- **Lớp trưởng**: mỗi lớp chọn 1 học sinh, cấp tài khoản và bật/tắt quyền điểm danh. Lớp trưởng:
+  - chỉ có trang Điểm danh của lớp mình đang học: quét QR, đánh dấu vắng có phép / không lý do, gửi báo cáo, mở lại trong ngày;
+  - không xem được giờ ăn, phiếu phép, vi phạm, thẻ QR; không báo / huỷ "không điểm danh" (việc của GVCN);
+  - GVCN vẫn giữ quyền điểm danh như cũ.
+  - Database tự chặn (009): lớp trưởng không nhận được lĩnh vực khác hay lớp khác; học sinh làm lớp trưởng chuyển lớp thì mất quyền lớp cũ.
+  - Đổi lớp trưởng: chọn em khác, tài khoản giữ email, nên đặt lại mật khẩu cho em mới. Email tạm `loptruong.<lớp>@demo.local`.
+  - Ban đầu (08/12/2026) mỗi lớp được chọn ngẫu nhiên 1 em; mật khẩu ở `scripts/output/lop-truong-*.csv`.
 - **Tài khoản**: tạo, đổi email, đặt lại mật khẩu, khoá hoặc mở. Chạy qua Supabase Edge Function.
 - **Danh mục lỗi vi phạm**.
 - **Xuất Excel** (tạo ngay trên trình duyệt):

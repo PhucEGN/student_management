@@ -32,6 +32,9 @@ export const AREAS = {
 
 export const isPrincipal = () => session.user?.role === 'principal';
 
+/** Tài khoản lớp trưởng (học sinh): chỉ có trang Điểm danh của lớp mình. */
+export const isMonitor = () => session.user?.staff_type === 'lop_truong';
+
 /**
  * Chức danh của tài khoản Ban giám hiệu. Phó hiệu trưởng dùng chung role 'principal'
  * (cùng mọi quyền), chỉ khác tên: nhận ra qua cột position.
