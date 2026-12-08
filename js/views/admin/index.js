@@ -15,4 +15,15 @@ import violationTypes from './violationTypes.js';
 import calendar from './calendar.js';
 import audit from './audit.js';
 
-export const ADMIN_VIEWS = [dashboard, leaves, violations, reports, students, cards, assignments, monitors, accounts, violationTypes, calendar, audit];
+/*
+ * Menu chia nhóm (tiêu đề nhỏ trên thanh bên). 4 trang đầu nằm trên thanh tab điện thoại, còn lại ở nút "Thêm".
+ * Thêm trang mới: đặt vào đúng nhóm.
+ */
+const GROUPS = [
+  ['', [dashboard]],
+  ['Theo dõi', [leaves, violations, reports]],
+  ['Học sinh', [students, cards, monitors]],
+  ['Quản trị', [assignments, accounts, violationTypes, calendar, audit]],
+];
+
+export const ADMIN_VIEWS = GROUPS.flatMap(([group, views]) => views.map(v => Object.assign(v, { group })));

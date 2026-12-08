@@ -135,6 +135,16 @@ const GLOBAL_ACTIONS = {
     await render();
   },
   reload() { location.reload(); },
+  /** Điện thoại: nút "Thêm" trên thanh tab mở / đóng danh sách các trang còn lại. */
+  more(el) {
+    const sheet = document.getElementById('more-sheet');
+    sheet.hidden = !sheet.hidden;
+    el.setAttribute('aria-expanded', String(!sheet.hidden));
+  },
+  'more-close'() {
+    document.getElementById('more-sheet').hidden = true;
+    document.querySelector('[data-act="more"]')?.setAttribute('aria-expanded', 'false');
+  },
 };
 
 const GLOBAL_CHANGE = {

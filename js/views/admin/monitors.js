@@ -36,7 +36,7 @@ function rowHtml(r) {
 const rowOf = el => rows.find(r => r.cls.id === el.dataset.class);
 
 export default {
-  id: 'lop-truong', title: 'Lớp trưởng', icon: 'assign',
+  id: 'lop-truong', title: 'Lớp trưởng', icon: 'userCheck',
 
   async render() {
     rows = await mon.overview();
