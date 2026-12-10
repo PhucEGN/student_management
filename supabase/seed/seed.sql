@@ -17,7 +17,7 @@ insert into public.areas (code, name, sort_order) values
 on conflict (code) do nothing;
 
 insert into public.settings (key, value) values
-  ('school_name',             '"TRƯỜNG NỘI TRÚ"'),
+  ('school_name',             '"Trường Văn hóa Công an Nhân dân III"'),
   ('attendance_sessions',     '[{"code":"sang","name":"Sáng"},{"code":"chieu","name":"Chiều"},{"code":"toi","name":"Tối"}]'),
   ('meals',                   '[{"code":"sang","name":"Bữa sáng"},{"code":"trua","name":"Bữa trưa"},{"code":"toi","name":"Bữa tối"}]'),
   ('meal_max_minutes',        '30'),

@@ -5,7 +5,7 @@
 import { esc } from '../../core/utils.js';
 import { session } from '../../core/session.js';
 import { listByClass } from '../../services/students.js';
-import { schoolCards, cardMeta } from '../../services/cards.js';
+import { schoolCards, cardMeta, classManager } from '../../services/cards.js';
 import { downloadCardsPdf, pdfName, PER_PAGE } from '../../lib/cardPdf.js';
 import { pageHead, options } from '../../components/ui.js';
 import { filterStudents, idCardGrid, exportClassPdf, exportOnePdf, reissueAndOffer, pdfButton } from '../../components/idCard.js';
@@ -17,10 +17,10 @@ const LEVELS = [
   { code: 'thpt', name: 'THPT' },
 ];
 
-let cls = null, q = '', level = '', cache = [];
+let cls = null, q = '', level = '', cache = [], mgr = null;   // mgr: QLHS của lớp đang xem
 
 const curClass = () => session.classes.find(c => c.id === cls);
-const grid = () => idCardGrid(filterStudents(cache, q), curClass().name, true);
+const grid = () => idCardGrid(filterStudents(cache, q), curClass().name, true, mgr);
 const levelName = () => LEVELS.find(l => l.code === level)?.name || 'Toàn trường';
 const schoolLabel = () => 'Xuất PDF thẻ: ' + levelName();
 const pdfLabel = () => q.trim() ? 'Xuất PDF ' + filterStudents(cache, q).length + ' thẻ đang lọc' : 'Xuất PDF lớp này';
@@ -31,7 +31,7 @@ export default {
   async render() {
     if (!session.classes.some(c => c.id === cls)) cls = session.classes[0]?.id;
     if (!cls) return pageHead('Năm học ' + session.year.name, 'Thẻ QR') + '<div class="card"><p class="sub">Chưa có lớp nào.</p></div>';
-    cache = await listByClass(cls);
+    [cache, mgr] = await Promise.all([listByClass(cls), classManager(cls)]);
     const levels = LEVELS.filter(l => !l.code || session.classes.some(c => c.level === l.code));
 
     return pageHead('Xem, cấp lại và xuất PDF thẻ học sinh của mọi lớp', 'Thẻ QR') +
@@ -57,11 +57,11 @@ export default {
       await downloadCardsPdf(pdfName('the-qr', name, session.year.name), cards, cardMeta('Thẻ học sinh ' + name));
       ctx.toast('Đã xuất ' + cards.length + ' thẻ (' + Math.ceil(cards.length / PER_PAGE) + ' trang A4)');
     },
-    'class-pdf'() { return exportClassPdf(filterStudents(cache, q), curClass().name, !!q.trim()); },
-    'card-pdf'(el) { return exportOnePdf(cache.find(x => x.ma_hs === el.dataset.ma), curClass().name); },
+    'class-pdf'() { return exportClassPdf(filterStudents(cache, q), curClass().name, !!q.trim(), mgr); },
+    'card-pdf'(el) { return exportOnePdf(cache.find(x => x.ma_hs === el.dataset.ma), curClass().name, mgr); },
     reissue(el, ctx) {
       const c = curClass();
-      return reissueAndOffer(cache.find(x => x.ma_hs === el.dataset.ma), c.id, c.name, ctx);
+      return reissueAndOffer(cache.find(x => x.ma_hs === el.dataset.ma), c.id, c.name, ctx, mgr);
     },
   },
 

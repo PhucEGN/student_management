@@ -62,6 +62,16 @@ try {
   /* ================= GVCN ================= */
   await loginAs(findAccount(accounts, /^GVCN 5A1$/).email);
   await t.rejects(() => cards.schoolCards(), /Hiệu trưởng/, 'GVCN không lấy được thẻ toàn trường');
+  // QLHS in trên thẻ: cán bộ quản lý của lớp (lấy qua RPC, vì GVCN không đọc được SĐT trên bảng staff)
+  const ids = (await svc.get(`assignments?select=staff_id&class_id=eq.${classRow.id}`)).data.map(r => r.staff_id);
+  const cbql = (await svc.get(`staff?select=full_name,phone&staff_type=eq.can_bo_quan_ly&active=eq.true&id=in.(${ids.join(',')})`)).data[0];
+  const mine = await cards.classManager(classRow.id);
+  ok(cbql && mine?.full_name === cbql.full_name && (mine.phone || null) === (cbql.phone?.trim() || null), 'GVCN thấy QLHS lớp mình: ' + (mine?.full_name || '(chưa có)'));
+  const notMine = (await svc.get('classes?select=id,name&name=neq.' + classRow.name + '&limit=1')).data[0];
+  ok(!(await cards.classManager(notMine.id)), 'GVCN không xem được QLHS lớp khác (' + notMine.name + ')');
+  ok(cards.qlhsLine(cards.cardData({ ma_hs: '1', card_version: 1, full_name: 'A' }, '5A1', { full_name: 'Huỳnh Minh Chánh', phone: '0939374545' }))
+    === 'QLHS: HUỲNH MINH CHÁNH - SĐT: 0939374545', 'Dòng QLHS: "QLHS: HỌ TÊN - SĐT: ..."');
+  ok(cards.qlhsLine(cards.cardData({ ma_hs: '1', card_version: 1, full_name: 'A' }, '5A1', null)) === '', 'Lớp chưa có QLHS: để trống');
   await auth.logout();
 
   /* ================= Phó hiệu trưởng / Hiệu trưởng ================= */
@@ -87,6 +97,9 @@ try {
     sum += part.length;
   }
   ok(sum === all.length, 'Tổng 3 cấp = toàn trường', [sum, all.length]);
+  const noQlhs = [...new Set(all.filter(c => !c.qlhs).map(c => c.class_name))];
+  ok(!noQlhs.length, 'Thẻ toàn trường: lớp nào cũng có QLHS', noQlhs);
+  console.log('Lớp có SĐT QLHS:', new Set(all.filter(c => c.qlhs_phone).map(c => c.class_name)).size, '/', new Set(all.map(c => c.class_name)).size);
 
   // xem được lớp không được phân công + cấp lại thẻ
   const list = await st.listByClass(classRow.id);

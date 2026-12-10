@@ -1,4 +1,4 @@
-/* Tài khoản: tạo, đổi email, đặt lại mật khẩu, khoá/mở (Hiệu trưởng). */
+/* Tài khoản: tạo, đổi email / SĐT, đặt lại mật khẩu, khoá/mở (Hiệu trưởng). */
 import { esc } from '../../core/utils.js';
 import { session, principalTitle, STAFF_TYPE_NAME } from '../../core/session.js';
 import * as staff from '../../services/staff.js';
@@ -23,6 +23,10 @@ function actionsOf(s) {
     (s.active ? b('toggle-active', 'Khoá', 'danger') : b('toggle-active', 'Mở khoá')) + '</div>';
 }
 
+// SĐT: cán bộ quản lý có SĐT thì được in trên thẻ học sinh các lớp mình quản lý (dòng QLHS)
+const phoneCell = s => '<div class="row" style="gap:6px;flex-wrap:nowrap">' + (s.phone ? esc(s.phone) : '<span class="sub">Chưa có</span>') +
+  '<button class="btn ghost sm" data-act="edit-phone" data-id="' + esc(s.id) + '">Sửa</button></div>';
+
 export default {
   id: 'tai-khoan', title: 'Tài khoản', icon: 'key',
 
@@ -34,9 +38,9 @@ export default {
         '<button class="btn ghost none" data-act="hide-pw">Đã ghi lại</button></div>'
       : '';
     return pageHead('Chỉ người được phân công mới cần tài khoản', 'Tài khoản') + pw +
-      '<section class="card"><div class="scroll"><table class="data"><thead><tr><th>Họ tên</th><th>Email</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>' +
+      '<section class="card"><div class="scroll"><table class="data"><thead><tr><th>Họ tên</th><th>Email</th><th>SĐT</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>' +
       list.map(s => '<tr><td><b>' + esc(s.full_name) + '</b>' + (s.role === 'principal' ? ' ' + chip(principalTitle(s), 'n') : '') + '</td>' +
-        '<td>' + (s.staff_type === 'bao_ve' ? 'Tên đăng nhập: <b>' + esc(s.email.split('@')[0]) + '</b>' : esc(s.email)) + '</td><td>' + esc(STAFF_TYPE_NAME[s.staff_type] || '') + '</td><td>' + statusOf(s) + '</td><td>' + actionsOf(s) + '</td></tr>').join('') +
+        '<td>' + (s.staff_type === 'bao_ve' ? 'Tên đăng nhập: <b>' + esc(s.email.split('@')[0]) + '</b>' : esc(s.email)) + '</td><td>' + phoneCell(s) + '</td><td>' + esc(STAFF_TYPE_NAME[s.staff_type] || '') + '</td><td>' + statusOf(s) + '</td><td>' + actionsOf(s) + '</td></tr>').join('') +
       '</tbody></table></div></section>' +
       '<form class="card" id="addStaff"><h2>Thêm cán bộ / giáo viên</h2><div class="row">' +
         '<label class="f" style="flex:2 1 220px">Họ tên<input type="text" id="st-name" required></label>' +
@@ -63,6 +67,16 @@ export default {
       if (email == null || email.trim() === s.email) return;
       await staff.updateEmail(s.id, email);
       ctx.toast('Đã cập nhật email');
+      ctx.refresh();
+    },
+
+    async 'edit-phone'(el, ctx) {
+      const s = (await staff.listStaff()).find(x => x.id === el.dataset.id);
+      const note = s.staff_type === 'can_bo_quan_ly' ? '\n(Số này được in trên thẻ học sinh các lớp người này quản lý.)' : '';
+      const phone = prompt('Số điện thoại của ' + s.full_name + ':' + note, s.phone || '');
+      if (phone == null || phone.trim() === (s.phone || '')) return;
+      await staff.updatePhone(s.id, phone);
+      ctx.toast('Đã cập nhật số điện thoại');
       ctx.refresh();
     },
 

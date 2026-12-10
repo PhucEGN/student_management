@@ -74,6 +74,14 @@ export async function updateEmail(id, email) {
   if (error) throw friendly(error);
 }
 
+/** Sửa số điện thoại (để trống = xoá). Chỉ chữ số, cho phép khoảng trắng / dấu chấm; lưu dạng liền: 0939374545. */
+export async function updatePhone(id, phone) {
+  guardPrincipal();
+  const v = String(phone || '').replace(/[\s.\-]/g, '');
+  if (v && !/^\+?\d{8,12}$/.test(v)) throw new Error('Số điện thoại không hợp lệ (8–12 chữ số).');
+  await q(sb.from('staff').update({ phone: v || null }).eq('id', id));
+}
+
 export async function resetPassword(id) {
   guardPrincipal();
   return (await adminCall('reset_password', { staff_id: id })).password;

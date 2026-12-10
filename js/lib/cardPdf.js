@@ -2,15 +2,16 @@
  * Xuất thẻ học sinh ra file PDF (A4 dọc, 10 thẻ/trang, thẻ 8,6 × 5,4 cm) để mang đi in.
  *
  * Mẫu thẻ theo thẻ ra vào cổng của trường: dải xanh trên (logo + tên trường) và dưới
- * (ô trống viết tay tên QLHS + SĐT, phiên bản thẻ), viền vàng cong, nền giữa là ảnh trường làm nhạt.
+ * (tên + SĐT người quản lý học sinh của lớp, phiên bản thẻ), viền vàng cong, nền giữa là ảnh trường làm nhạt.
  *
  * - jsPDF (~360 KB) chỉ tải khi bấm "Xuất PDF" lần đầu, có mã kiểm tra toàn vẹn (SRI) như SheetJS.
  * - Chữ dùng font Be Vietnam Pro (css/fonts, giấy phép OFL) nên hiện đúng dấu tiếng Việt.
  * - Mã QR vẽ bằng hình vuông vector: in ở cỡ nào cũng nét, file nhỏ.
  *
  *   await downloadCardsPdf('the-qr-lop-6A1.pdf', [
- *     { full_name: 'Nguyễn Văn An', class_name: '6A1', ma_hs: '123', card_version: 1, payload: 'NT|123|v1' },
- *   ], { school: 'TRƯỜNG NỘI TRÚ', year: '2026–2027' });
+ *     { full_name: 'Nguyễn Văn An', class_name: '6A1', ma_hs: '123', card_version: 1, payload: 'NT|123|v1',
+ *       qlhs: 'Huỳnh Minh Chánh', qlhs_phone: '0939374545' },
+ *   ], { school: 'Trường Văn hóa Công an Nhân dân III', year: '2026–2027' });
  */
 const SRC = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
 const SRI = 'sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/';
@@ -216,21 +217,20 @@ function drawCard(doc, qrcode, card, meta, img, x, y) {
   doc.setLineWidth(0.2);
   doc.roundedRect(x, y, CW, CH, R, R, 'S');
 
-  // chân thẻ: ô trắng để viết tay tên quản lý học sinh (QLHS) + số điện thoại, phiên bản thẻ ở góc phải
-  const fy = y + 47.6, fh = 4.6, ly = fy + fh / 2 + 0.85;
+  // chân thẻ: "QLHS: HỌ TÊN - SĐT: ..." (chữ trắng, thu nhỏ cho vừa) + phiên bản thẻ ở góc phải
+  const ly = y + 50.9;
   doc.setFont(FONT, 'bold');
-  doc.setFontSize(6);
+  doc.setFontSize(7.5);
   doc.setTextColor(255, 255, 255);
-  doc.setFillColor(255, 255, 255);
-  let fx = x + PAD;
-  for (const [label, w] of [['QLHS:', 36], ['SĐT:', 21]]) {
-    doc.text(label, fx, ly);
-    fx += doc.getTextWidth(label) + 1;
-    doc.roundedRect(fx, fy, w, fh, 0.8, 0.8, 'F');
-    fx += w + 2.2;
+  const ver = 'v' + card.card_version;
+  doc.text(ver, x + CW - PAD, ly, { align: 'right' });
+  const line = card.qlhs ? 'QLHS: ' + card.qlhs.toUpperCase() + (card.qlhs_phone ? ' - SĐT: ' + card.qlhs_phone : '') : '';
+  if (line) {
+    const room = CW - 2 * PAD - doc.getTextWidth(ver) - 3;
+    let fz = 7.5;
+    while (fz > 5.5 && doc.getTextWidth(line) > room) doc.setFontSize(fz -= 0.25);
+    doc.text(doc.splitTextToSize(line, room)[0], x + PAD, ly);
   }
-  doc.setFontSize(7);
-  doc.text('v' + card.card_version, x + CW - PAD, ly, { align: 'right' });
 }
 
 /**

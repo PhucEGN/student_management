@@ -3,13 +3,15 @@ import { esc } from '../../core/utils.js';
 import { can } from '../../core/session.js';
 import { currentClass } from '../../core/state.js';
 import { listByClass } from '../../services/students.js';
+import { classManager } from '../../services/cards.js';
 import { pageHead } from '../../components/ui.js';
 import { filterStudents, idCardGrid, exportClassPdf, exportOnePdf, reissueAndOffer, pdfButton } from '../../components/idCard.js';
 
 let q = '';
 let cache = [];
+let mgr = null;   // QLHS của lớp, in ở chân thẻ
 
-const grid = () => idCardGrid(filterStudents(cache, q), currentClass().name, can('the_qr', currentClass().id, true));
+const grid = () => idCardGrid(filterStudents(cache, q), currentClass().name, can('the_qr', currentClass().id, true), mgr);
 const pdfLabel = () => q.trim() ? 'Xuất PDF ' + filterStudents(cache, q).length + ' thẻ đang lọc' : 'Xuất PDF cả lớp';
 
 export default {
@@ -17,7 +19,7 @@ export default {
 
   async render() {
     const c = currentClass();
-    cache = await listByClass(c.id);
+    [cache, mgr] = await Promise.all([listByClass(c.id), classManager(c.id)]);
     return pageHead('Mỗi học sinh một thẻ cứng, mã QR chứa mã HS và phiên bản thẻ', 'Thẻ QR lớp ' + c.name, 'noprint') +
       '<div class="card noprint"><div class="row"><label class="f" style="flex:1 1 220px">Tìm học sinh' +
         '<input type="search" id="cq" data-input="card-q" value="' + esc(q) + '" placeholder="Tên hoặc mã HS"></label>' +
@@ -28,11 +30,11 @@ export default {
   },
 
   actions: {
-    'class-pdf'() { return exportClassPdf(filterStudents(cache, q), currentClass().name, !!q.trim()); },
-    'card-pdf'(el) { return exportOnePdf(cache.find(x => x.ma_hs === el.dataset.ma), currentClass().name); },
+    'class-pdf'() { return exportClassPdf(filterStudents(cache, q), currentClass().name, !!q.trim(), mgr); },
+    'card-pdf'(el) { return exportOnePdf(cache.find(x => x.ma_hs === el.dataset.ma), currentClass().name, mgr); },
     reissue(el, ctx) {
       const c = currentClass();
-      return reissueAndOffer(cache.find(x => x.ma_hs === el.dataset.ma), c.id, c.name, ctx);
+      return reissueAndOffer(cache.find(x => x.ma_hs === el.dataset.ma), c.id, c.name, ctx, mgr);
     },
   },
 

@@ -190,11 +190,9 @@ table.data td { padding: 8px 6px; }
 .idc .qr { position: absolute; left: 64.5%; top: 29.3%; width: 31.4%; aspect-ratio: 1; box-sizing: border-box; padding: 2.6cqw;
   background: #fff; border: .6cqw solid #F6C41A; border-radius: 1.9cqw; }
 .idc .qr svg { width: 100%; height: 100%; display: block; }
-.idc .ft { position: absolute; left: 4.7%; right: 4.7%; top: 88.1%; height: 8.5%; display: flex; align-items: center; gap: 1.2cqw;
-  color: #fff; font-weight: 700; font-size: 2.5cqw; }
-.idc .ft i { height: 100%; background: #fff; border-radius: .9cqw; margin-right: 1.4cqw; }
-.idc .ft .w1 { width: 42%; }
-.idc .ft .w2 { width: 24.5%; }
+.idc .ft { position: absolute; left: 4.7%; right: 4.7%; top: 87.6%; height: 9.5%; display: flex; align-items: center; gap: 2cqw;
+  color: #fff; font-weight: 700; font-size: 2.9cqw; white-space: nowrap; }
+.idc .ft .ql { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .idc .ft .v { margin-left: auto; font-size: 2.9cqw; }
 .idc footer { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .idc footer button { min-height: 40px; border-radius: 8px; border: 1px solid #E8B4B4; background: #fff; color: #8F1515; font-weight: 600; font-size: 12px; padding: 6px 10px; cursor: pointer; }
