@@ -11,14 +11,20 @@ export const filterStudents = (list, q) => list.filter(s => !q || matches(s.full
 
 export function idCard(s, className, editable) {
   const school = session.settings.school_name || 'TRƯỜNG';
-  return '<article class="idc"><header>' + esc(school) + '<span>THẺ HỌC SINH</span></header>' +
-    '<div class="bd"><div class="in"><b>' + esc(s.full_name.toUpperCase()) + '</b>' +
-      '<span>Lớp ' + esc(className) + '</span><span>Mã HS: ' + esc(s.ma_hs) + '</span><span>Năm học ' + esc(session.year.name.replace('-', '–')) + '</span></div>' +
-      '<div class="qr" role="img" aria-label="Mã QR của ' + esc(s.full_name) + '">' + qrSvg(qrPayload(s)) + '</div></div>' +
-    '<footer><span>Phiên bản thẻ v' + s.card_version + '</span><span class="acts">' +
+  const name = s.full_name.toUpperCase();
+  return '<article class="idc"><div class="face">' +
+    '<img class="seal" src="css/img/logo-truong.png" alt="">' +
+    '<div class="sch">' + esc(school) + '</div>' +
+    '<div class="in"><span class="tt">THẺ HỌC SINH</span><span class="lb">HỌ VÀ TÊN</span>' +
+      '<span class="nm' + (name.length > 18 ? ' long' : '') + '">' + esc(name) + '</span>' +
+      '<span>LỚP: <b>' + esc(className) + '</b></span><span>MÃ HS: <b>' + esc(s.ma_hs) + '</b></span>' +
+      '<span>NĂM HỌC: <b>' + esc(session.year.name.replace('-', '–')) + '</b></span></div>' +
+    '<div class="qr" role="img" aria-label="Mã QR của ' + esc(s.full_name) + '">' + qrSvg(qrPayload(s)) + '</div>' +
+    '<div class="ft">QLHS:<i class="w1"></i>SĐT:<i class="w2"></i><span class="v">v' + s.card_version + '</span></div>' +
+    '</div><footer>' +
       '<button class="pdf" data-act="card-pdf" data-ma="' + esc(s.ma_hs) + '" aria-label="Xuất PDF thẻ của ' + esc(s.full_name) + '">' + ic('print', 16) + 'PDF</button>' +
       (editable ? '<button data-act="reissue" data-ma="' + esc(s.ma_hs) + '">Báo mất &amp; cấp lại</button>' : '') +
-    '</span></footer></article>';
+    '</footer></article>';
 }
 
 export const idCardGrid = (list, className, editable) =>

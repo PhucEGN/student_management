@@ -56,6 +56,8 @@ try {
     const [style, file] = s.split(':');
     return [style, fs.readFileSync(path.join(ROOT, 'css/fonts/BeVietnamPro-' + file + '.ttf')).toString('base64')];
   }));
+  const img = { logo: new Uint8Array(fs.readFileSync(path.join(ROOT, 'css/img/logo-truong.png'))),
+    bg: new Uint8Array(fs.readFileSync(path.join(ROOT, 'css/img/nen-the.jpg'))) };
 
   /* ================= GVCN ================= */
   await loginAs(findAccount(accounts, /^GVCN 5A1$/).email);
@@ -99,13 +101,16 @@ try {
 
   // dựng PDF bằng dữ liệu thật
   const t0 = Date.now();
-  const doc = buildCardsPdf(jsPDF, qrcode, fonts, all, cards.cardMeta('Thẻ học sinh toàn trường'));
+  const doc = buildCardsPdf(jsPDF, qrcode, fonts, all, cards.cardMeta('Thẻ học sinh toàn trường'), img);
   const bytes = Buffer.from(doc.output('arraybuffer'));
   ok(doc.getNumberOfPages() === Math.ceil(all.length / PER_PAGE), 'Số trang PDF = số thẻ / ' + PER_PAGE, doc.getNumberOfPages());
   ok(bytes.subarray(0, 5).toString() === '%PDF-', 'File là PDF hợp lệ');
   ok(bytes.length < 5e6, 'File PDF toàn trường nhỏ hơn 5 MB', bytes.length);
+  const pdfText = bytes.toString('latin1');
+  ok(pdfText.includes('/Width 1012'), 'Ảnh nền nhúng đúng kích thước (jsPDF đọc được file JPEG)');
+  ok((pdfText.match(/\/Subtype \/Image/g) || []).length <= 3, 'Logo + ảnh nền chỉ nhúng 1 lần cho cả file', (pdfText.match(/\/Subtype \/Image/g) || []).length);
   console.log('PDF toàn trường:', all.length, 'thẻ,', doc.getNumberOfPages(), 'trang,', (bytes.length / 1024).toFixed(0), 'KB,', Date.now() - t0, 'ms');
-  const one = buildCardsPdf(jsPDF, qrcode, fonts, [after], cards.cardMeta('1 thẻ'));
+  const one = buildCardsPdf(jsPDF, qrcode, fonts, [after], cards.cardMeta('1 thẻ'));  // không có ảnh: vẫn dựng được
   ok(one.getNumberOfPages() === 1, 'PDF 1 học sinh: 1 trang');
   ok(pdfName('the-qr', 'Nguyễn Thị Đào', '123') === 'the-qr-Nguyen-Thi-Dao-123.pdf', 'Tên file bỏ dấu');
   await auth.logout();

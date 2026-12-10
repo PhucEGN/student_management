@@ -36,7 +36,7 @@ export default {
 
     return pageHead('Xem, cấp lại và xuất PDF thẻ học sinh của mọi lớp', 'Thẻ QR') +
       '<section class="card"><h2>In thẻ hàng loạt</h2>' +
-        '<p class="sub">Gộp thẻ của tất cả học sinh đang học vào 1 file PDF (A4, ' + PER_PAGE + ' thẻ/trang, xếp theo lớp rồi tên) để mang đi in. Thẻ cỡ chuẩn 85,6 × 54 mm, in xong cắt theo viền.</p>' +
+        '<p class="sub">Gộp thẻ của tất cả học sinh đang học vào 1 file PDF (A4, ' + PER_PAGE + ' thẻ/trang, xếp theo lớp rồi tên) để mang đi in. Thẻ cỡ 8,6 × 5,4 cm, in xong cắt theo viền.</p>' +
         '<div class="row"><label class="f" style="flex:0 1 220px">Phạm vi<select data-change="cq-level">' +
           options(levels, level, l => l.code, l => l.name) + '</select></label>' +
           pdfButton('school-pdf', schoolLabel(), 'id="spdf" style="align-self:flex-end"') +

@@ -22,7 +22,7 @@ export default {
       '<div class="card noprint"><div class="row"><label class="f" style="flex:1 1 220px">Tìm học sinh' +
         '<input type="search" id="cq" data-input="card-q" value="' + esc(q) + '" placeholder="Tên hoặc mã HS"></label>' +
         pdfButton('class-pdf', pdfLabel(), 'id="cpdf" style="align-self:flex-end"') + '</div>' +
-      '<p class="sub">File PDF khổ A4, 10 thẻ/trang, thẻ cỡ chuẩn 85,6 × 54 mm: in xong cắt theo viền. Mất thẻ: bấm <b>PDF</b> trên thẻ của em đó để in lại 1 thẻ.</p>' +
+      '<p class="sub">File PDF khổ A4, 10 thẻ/trang, thẻ cỡ 8,6 × 5,4 cm: in xong cắt theo viền. Mất thẻ: bấm <b>PDF</b> trên thẻ của em đó để in lại 1 thẻ.</p>' +
       '<p class="sub">Khi báo mất thẻ, thẻ cũ bị khoá ngay: quét thẻ cũ sẽ báo lỗi. In thẻ mới để phát lại cho học sinh.</p></div>' +
       '<div class="cards" id="cardgrid">' + grid() + '</div>';
   },

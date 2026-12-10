@@ -48,7 +48,7 @@ Sau khi đăng nhập, web chuyển sang 1 trong 2 chế độ theo vai trò c�
 
 ### 3.3 Thẻ QR (GVCN, Hiệu trưởng, Phó hiệu trưởng)
 - Mã trên thẻ gồm mã HS và phiên bản thẻ.
-- **Xuất PDF** (A4 dọc, 10 thẻ/trang, thẻ cỡ chuẩn 85,6 × 54 mm, cắt theo viền): cả lớp, các em đang lọc theo ô tìm, hoặc 1 em (nút PDF trên từng thẻ, dùng khi in lại thẻ mất).
+- **Xuất PDF** (A4 dọc, 10 thẻ/trang, thẻ 8,6 × 5,4 cm theo mẫu thẻ ra vào cổng của trường: logo, ảnh trường, ô trống viết tay tên QLHS + SĐT, phiên bản thẻ v1/v2…; cắt theo viền): cả lớp, các em đang lọc theo ô tìm, hoặc 1 em (nút PDF trên từng thẻ, dùng khi in lại thẻ mất).
 - **Báo mất và cấp lại**: tăng phiên bản. Từ đó quét thẻ cũ sẽ báo lỗi. Cấp lại xong web hỏi có tải luôn PDF thẻ mới không.
 - Ban giám hiệu có trang Thẻ QR riêng: xem / cấp lại thẻ của mọi lớp, và **in hàng loạt**: 1 file PDF toàn trường hoặc 1 cấp (Tiểu học / THCS / THPT), xếp theo lớp rồi tên. Toàn trường ~1.060 thẻ ≈ 107 trang, ~1 MB, tạo trong ~2 giây.
 - PDF tạo ngay trong trình duyệt: jsPDF tải từ CDN khi bấm lần đầu (có SRI), font Be Vietnam Pro để ở `css/fonts/` (giấy phép OFL), mã QR vẽ dạng vector.
