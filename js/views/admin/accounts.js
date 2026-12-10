@@ -1,6 +1,6 @@
 /* Tài khoản: tạo, đổi email / SĐT, đặt lại mật khẩu, khoá/mở (Hiệu trưởng). */
 import { esc, matches } from '../../core/utils.js';
-import { session, principalTitle, STAFF_TYPE_NAME } from '../../core/session.js';
+import { session, principalTitle } from '../../core/session.js';
 import * as staff from '../../services/staff.js';
 import { pageHead, options, chip, seg, empty } from '../../components/ui.js';
 
@@ -29,13 +29,13 @@ function actionsOf(s) {
   if (s.id === session.user.id) return '<span class="sub">Tài khoản của bạn</span>';
   const b = (act, label, cls = 'ghost') => '<button class="btn ' + cls + ' sm" data-act="' + act + '" data-id="' + esc(s.id) + '">' + label + '</button>';
   if (!s.user_id) return b('create-account', 'Tạo tài khoản', '');
-  return '<div class="row" style="gap:6px">' + b('edit-email', 'Sửa email') + b('reset-pw', 'Đặt lại mật khẩu') +
+  return '<div class="row acts">' + b('edit-email', 'Sửa email') + b('reset-pw', 'Đặt lại mật khẩu') +
     (s.active ? b('toggle-active', 'Khoá', 'danger') : b('toggle-active', 'Mở khoá')) + '</div>';
 }
 
-const row = s => '<tr><td><b>' + esc(s.full_name) + '</b>' + (s.role === 'principal' ? ' ' + chip(principalTitle(s), 'n') : '') + '</td>' +
-  '<td>' + (s.staff_type === 'bao_ve' ? 'Tên đăng nhập: <b>' + esc(s.email.split('@')[0]) + '</b>' : esc(s.email)) + '</td><td>' + phoneCell(s) + '</td>' +
-  '<td>' + esc(s.role === 'principal' ? 'Ban giám hiệu' : STAFF_TYPE_NAME[s.staff_type] || '') + '</td><td>' + statusOf(s) + '</td><td>' + actionsOf(s) + '</td></tr>';
+const row = s => '<tr><td><b>' + esc(s.full_name) + '</b></td>' +
+  '<td class="em">' + (s.staff_type === 'bao_ve' ? 'Tên đăng nhập: <b>' + esc(s.email.split('@')[0]) + '</b>' : esc(s.email).replace('@', '@<wbr>')) + '</td><td>' + phoneCell(s) + '</td>' +
+  '<td class="nw">' + statusOf(s) + '</td><td class="acts">' + actionsOf(s) + '</td></tr>';
 
 /** Nút nhóm (kèm số người khớp ô tìm) + bảng. Xem "Tất cả" thì chia bảng theo từng nhóm. */
 function body() {
@@ -45,15 +45,16 @@ function body() {
   const shownGroups = group ? groups.filter(g => g.code === group) : groups;
   const n = shownGroups.reduce((k, g) => k + g.list.length, 0);
   return seg(tabs, group, 'acc-group', 'Lọc theo nhóm') +
-    (n ? '<div class="scroll"><table class="data"><thead><tr><th>Họ tên</th><th>Email</th><th>SĐT</th><th>Loại</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>' +
-      shownGroups.map(g => (group ? '' : '<tr class="grp"><th colspan="6">' + esc(g.name) + ' · ' + g.list.length + '</th></tr>') + g.list.map(row).join('')).join('') +
+    (n ? '<div class="scroll"><table class="data acc"><thead><tr><th>Họ tên</th><th>Email</th><th>SĐT</th><th>Trạng thái</th><th>Thao tác</th></tr></thead><tbody>' +
+      shownGroups.map(g => (group ? '' : '<tr class="grp"><th colspan="5">' + esc(g.name) + ' · ' + g.list.length + '</th></tr>') + g.list.map(row).join('')).join('') +
       '</tbody></table></div>'
     : empty(q.trim() ? 'Không tìm thấy ai khớp "' + q.trim() + '".' : 'Chưa có ai trong nhóm này.'));
 }
 
 // SĐT: cán bộ quản lý có SĐT thì được in trên thẻ học sinh các lớp mình quản lý (dòng QLHS)
-const phoneCell = s => '<div class="row" style="gap:6px;flex-wrap:nowrap">' + (s.phone ? esc(s.phone) : '<span class="sub">Chưa có</span>') +
-  '<button class="btn ghost sm" data-act="edit-phone" data-id="' + esc(s.id) + '">Sửa</button></div>';
+// (nhóm của từng người đã thể hiện ở tiêu đề nhóm / nút lọc nên bảng không cần cột "Loại")
+const phoneCell = s => '<button class="btn ghost sm phone" data-act="edit-phone" data-id="' + esc(s.id) + '" title="Sửa số điện thoại">' +
+  (s.phone ? esc(s.phone) : '+ Thêm') + '</button>';
 
 export default {
   id: 'tai-khoan', title: 'Tài khoản', icon: 'key',

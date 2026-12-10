@@ -138,6 +138,12 @@ td { padding: 6px; text-align: center; border-top: 1px solid var(--line); }
 td:first-child, th:first-child { text-align: left; position: sticky; left: 0; background: var(--card); white-space: nowrap; font-weight: 500; }
 table.data th, table.data td { text-align: left; vertical-align: middle; }
 table.data td { padding: 8px 6px; }
+/* Tài khoản: nút thao tác luôn 1 hàng ở mọi nhóm; email dài tự xuống dòng thay vì đẩy nút xuống */
+table.data.acc td.acts { white-space: nowrap; width: 1%; }
+table.data.acc .row.acts { gap: 6px; flex-wrap: nowrap; }
+table.data.acc td.nw { white-space: nowrap; }
+table.data.acc .phone { white-space: nowrap; font-variant-numeric: tabular-nums; min-width: 104px; }
+table.data.acc td.em { min-width: 150px; }   /* email dài chỉ xuống dòng sau dấu @ (<wbr>) */
 table.data tr.grp th { padding: 16px 6px 6px; font-size: 13px; font-weight: 800; color: var(--accent); border-bottom: 1px solid var(--line); }
 /* ô ký hiệu điểm danh (bảng tổng quan). Tên riêng "mk": tên "m" trùng với tông xám của .chip/.res */
 .mk { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; font-weight: 800; font-size: 13px; }
