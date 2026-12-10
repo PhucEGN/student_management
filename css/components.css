@@ -138,6 +138,7 @@ td { padding: 6px; text-align: center; border-top: 1px solid var(--line); }
 td:first-child, th:first-child { text-align: left; position: sticky; left: 0; background: var(--card); white-space: nowrap; font-weight: 500; }
 table.data th, table.data td { text-align: left; vertical-align: middle; }
 table.data td { padding: 8px 6px; }
+table.data tr.grp th { padding: 16px 6px 6px; font-size: 13px; font-weight: 800; color: var(--accent); border-bottom: 1px solid var(--line); }
 /* ô ký hiệu điểm danh (bảng tổng quan). Tên riêng "mk": tên "m" trùng với tông xám của .chip/.res */
 .mk { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; font-weight: 800; font-size: 13px; }
 .mk.o { background: var(--okb); color: var(--ok); }
@@ -192,7 +193,7 @@ table.data td { padding: 8px 6px; }
 .idc .qr svg { width: 100%; height: 100%; display: block; }
 .idc .ft { position: absolute; left: 4.7%; right: 4.7%; top: 87.6%; height: 9.5%; display: flex; align-items: center; gap: 2cqw;
   color: #fff; font-weight: 700; font-size: 2.9cqw; white-space: nowrap; }
-.idc .ft .ql { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.idc .ft .ql { flex: 1; overflow: hidden; text-overflow: ellipsis; line-height: 1.7; }   /* đủ cao để không cắt dấu chữ in hoa */
 .idc .ft .v { margin-left: auto; font-size: 2.9cqw; }
 .idc footer { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .idc footer button { min-height: 40px; border-radius: 8px; border: 1px solid #E8B4B4; background: #fff; color: #8F1515; font-weight: 600; font-size: 12px; padding: 6px 10px; cursor: pointer; }
