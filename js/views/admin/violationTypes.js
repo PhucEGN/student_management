@@ -13,7 +13,9 @@ function row(t) {
     chip(t.used ? t.used + ' biên bản' : 'Chưa dùng', t.used ? 'n' : 'm') +
     btn('save-type', t, 'Lưu') +
     (t.active ? btn('toggle-type', t, 'Ngừng', 'danger') : btn('toggle-type', t, 'Dùng lại')) +
-    (t.used ? '' : btn('del-type', t, 'Xoá', 'danger')) +
+    (t.used   // đã có biên bản: không xoá được (giữ chỗ nút cho các dòng thẳng hàng)
+      ? '<button class="btn danger sm" type="button" disabled title="Lỗi đã có biên bản: chỉ ngừng dùng, không xoá được">Xoá</button>'
+      : btn('del-type', t, 'Xoá', 'danger')) +
     '</div>';
 }
 

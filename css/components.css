@@ -112,8 +112,8 @@ select.sm { min-height: 38px; padding: 6px 8px; font-size: 14px; width: auto; }
 .li > .chip, .li > .btn, .li > button { flex: none; }
 .li.edit { flex-wrap: wrap; gap: 8px; }
 .li.edit > input { flex: 1 1 220px; }
-.li .n { flex: 1; display: flex; flex-direction: column; }
-.li .n small { color: var(--mute); font-size: 12px; }
+.li .n:not(.chip) { flex: 1; display: flex; flex-direction: column; }   /* .chip.n là tông màu, không phải ô tên */
+.li .n:not(.chip) small { color: var(--mute); font-size: 12px; }
 .av { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 13px; flex: none; background: var(--soft); color: var(--brand); }
 
 .chip { font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 999px; white-space: nowrap; display: inline-block; }
