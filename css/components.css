@@ -194,7 +194,8 @@ table.data tr.grp th { padding: 16px 6px 6px; font-size: 13px; font-weight: 800;
 .idc .in span + span { margin-top: .9cqw; }
 .idc .in .nm.long ~ span { margin-top: .2cqw; }
 .idc .in b { color: #10286C; }
-.idc .qr { position: absolute; left: 64.5%; top: 29.3%; width: 31.4%; aspect-ratio: 1; box-sizing: border-box; padding: 2.6cqw;
+/* chiều cao ghi rõ (31,4% bề rộng = 50% chiều cao thẻ): Safari iOS kéo dài ô khi dùng aspect-ratio trên phần tử absolute */
+.idc .qr { position: absolute; left: 64.5%; top: 29.3%; width: 31.4%; height: 50%; box-sizing: border-box; padding: 2.6cqw; overflow: hidden;
   background: #fff; border: .6cqw solid #F6C41A; border-radius: 1.9cqw; }
 .idc .qr svg { width: 100%; height: 100%; display: block; }
 .idc .ft { position: absolute; left: 4.7%; right: 4.7%; top: 87.6%; height: 9.5%; display: flex; align-items: center; gap: 2cqw;
@@ -204,6 +205,13 @@ table.data tr.grp th { padding: 16px 6px 6px; font-size: 13px; font-weight: 800;
 .idc footer { display: flex; justify-content: flex-end; gap: 6px; flex-wrap: wrap; }
 .idc footer button { min-height: 40px; border-radius: 8px; border: 1px solid #E8B4B4; background: #fff; color: #8F1515; font-weight: 600; font-size: 12px; padding: 6px 10px; cursor: pointer; }
 .idc footer button.pdf { border-color: #C9D3DF; color: #0F2744; display: inline-flex; align-items: center; gap: 4px; }
+
+/* ---- hộp "File đã sẵn sàng" khi xuất PDF / Excel trên điện thoại (js/lib/saveFile.js) ---- */
+.savedlg { border: 0; border-radius: 16px; padding: 0; width: min(92vw, 400px); background: var(--card); color: var(--ink); box-shadow: 0 10px 40px rgba(5, 12, 24, .35); }
+.savedlg::backdrop { background: rgba(5, 12, 24, .55); }
+.savedlg-in { display: flex; flex-direction: column; gap: 10px; padding: 18px; }
+.savedlg-in h3 { margin: 0; font-size: 18px; }
+.savedlg-in .sub { margin: 0 0 4px; word-break: break-all; }
 
 /* ---- mật khẩu vừa tạo ---- */
 .pw { font: 700 18px/1.3 ui-monospace, Consolas, monospace; letter-spacing: 1px; background: var(--card); padding: 4px 10px; border-radius: 8px; border: 1px dashed currentColor; user-select: all; }

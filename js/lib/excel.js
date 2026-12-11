@@ -8,6 +8,8 @@
  *     { name: 'Tổng hợp', title: ['Báo cáo vắng', 'Tháng 12/2026'], head: ['Lớp', 'Họ tên'], rows: [['5A1', 'An']] },
  *   ]);
  */
+import { isMobile, saveFile } from './saveFile.js';
+
 const SRC = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.mini.min.js';
 const SRI = 'sha384-NG/W3xvO3ynQEcDQYIOcZTXRtwUs83cLv1FIl9PuqWPDuNhsMRF6wutlNLFwlb71';
 
@@ -53,5 +55,8 @@ export async function downloadXlsx(filename, sheets) {
     used.add(name.toLowerCase());
     XLSX.utils.book_append_sheet(wb, ws, name);
   }
-  XLSX.writeFile(wb, filename, { compression: true });
+  if (isMobile()) {   // điện thoại: hộp Lưu / Chia sẻ / Tải về (tải thẳng bị chặn sau khi chờ tải thư viện)
+    const buf = XLSX.write(wb, { bookType: 'xlsx', type: 'array', compression: true });
+    saveFile(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), filename);
+  } else XLSX.writeFile(wb, filename, { compression: true });
 }

@@ -13,6 +13,8 @@
  *       qlhs: 'Huỳnh Minh Chánh', qlhs_phone: '0939374545' },
  *   ], { school: 'Trường Văn hóa Công an Nhân dân III', year: '2026–2027' });
  */
+import { isMobile, saveFile } from './saveFile.js';
+
 const SRC = 'https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js';
 const SRI = 'sha384-en/ztfPSRkGfME4KIm05joYXynqzUgbsG5nMrj/xEFAHXkeZfO3yMK8QQ+mP7p1/';
 const FONT_FILES = { normal: 'css/fonts/BeVietnamPro-Regular.ttf', bold: 'css/fonts/BeVietnamPro-Bold.ttf' };
@@ -261,7 +263,9 @@ export async function downloadCardsPdf(filename, cards, meta) {
   if (!window.qrcode) throw new Error('Chưa tải được thư viện mã QR. Tải lại trang rồi thử lại.');
   const [jsPDF, fonts, img] = await Promise.all([loadLib(), loadFonts(), loadImages()]);
   await new Promise(r => setTimeout(r)); // để nút kịp hiện "đang xử lý" trước khi dựng file lớn
-  buildCardsPdf(jsPDF, window.qrcode, fonts, cards, meta, img).save(filename);
+  const doc = buildCardsPdf(jsPDF, window.qrcode, fonts, cards, meta, img);
+  if (isMobile()) saveFile(doc.output('blob'), filename);   // điện thoại: hộp Lưu / Chia sẻ / Tải về
+  else doc.save(filename);
 }
 
 /** Tên file an toàn: bỏ dấu, thay khoảng trắng bằng gạch nối. */
